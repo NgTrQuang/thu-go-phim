@@ -8,7 +8,7 @@ class FakeAudio:
     enabled = True; kind = None; app = ""; level = 0.0; beat = 0.0; extra = {}
     def start(self): pass
     def stop(self): pass
-app.AudioWatcher = lambda **kw: FakeAudio()
+app.platforms.AudioWatcher = lambda **kw: FakeAudio()
 tmp = os.path.join(tempfile.mkdtemp(), "settings.json")
 app.SETTINGS_PATH = tmp                     # dùng file tạm, không đụng cài đặt thật
 app.set_autostart = lambda on: True

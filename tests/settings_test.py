@@ -13,7 +13,7 @@ class FakeAudio:
     def start(self): pass
     def stop(self): pass
 
-app.AudioWatcher = lambda **kw: FakeAudio()
+app.platforms.AudioWatcher = lambda **kw: FakeAudio()
 app.save_settings = lambda s: None
 app.set_autostart = lambda on: True
 pet = app.Pet()

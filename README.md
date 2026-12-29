@@ -1,7 +1,7 @@
 # Thú Gõ Phím
 
 Linh vật nằm trên desktop (chó, mèo, ngựa, rắn), gõ phím, cầm chuột và nghe nhạc cùng bạn.
-Một app nhỏ cho vui: **nhẹ máy** (khoảng 35 MB RAM, CPU 1–2%), **không dùng mạng**, chỉ dùng thư viện có sẵn của Python.
+Một app nhỏ cho vui: **nhẹ máy** (khoảng 33 MB RAM, CPU dưới 1% cả máy khi làm việc bình thường), **không dùng mạng**, chỉ dùng thư viện có sẵn của Python.
 
 ## Chạy
 - Windows: bấm đúp `chay.bat`, hoặc chạy `pythonw cho_go_phim.py`.
@@ -31,10 +31,22 @@ Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe
 | `cho_go_phim.py` | Khung chung: cửa sổ, bàn phím/chuột, tâm trạng, hiệu ứng, phụ kiện |
 | `pets/*.py` | Hình dáng từng linh vật (thêm con mới = thêm 1 file + khai báo trong `pets/__init__.py`) |
 | `settings_window.py` | Cửa sổ Tuỳ chỉnh |
-| `keyhook.py` | Nghe phím toàn hệ thống (Windows) |
-| `audio.py` | Nhận biết app đang phát tiếng (Windows Core Audio) |
+| `scene.py` | Vẽ tăng dần: chỉ cập nhật những hình thay đổi giữa hai khung (giảm mạnh CPU) |
+| `keymap.py` | Tên phím và vị trí phím trên bàn phím vẽ (không phụ thuộc hệ điều hành) |
+| `platforms/` | **Mọi phần phụ thuộc hệ điều hành**. `windows.py` (đầy đủ: `win_keyhook.py` nghe phím, `win_audio.py` nhận biết app phát tiếng), `basic.py` (chế độ cơ bản cho hệ khác) |
 | `tests/` | Kiểm thử hồi quy: `run_tests.bat` |
 
+## Hệ điều hành
+| | Windows | macOS / Linux |
+|---|---|---|
+| Linh vật, kéo thả, theo chuột, Tuỳ chỉnh | ✔ | ✔ (chế độ cơ bản) |
+| Nghe phím toàn hệ thống | ✔ | chưa |
+| Nhận biết nhạc / họp / video | ✔ | chưa |
+| Khởi động cùng máy | ✔ | chưa |
+
+Chế độ cơ bản **chưa được chạy thử trên máy Mac/Linux thật**. Chạy thử nó ngay trên Windows:
+`set THU_GO_PHIM_PLATFORM=basic` rồi `python cho_go_phim.py`.
+
 ## Kiểm thử
-`tests\run_tests.bat` chạy toàn bộ. Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
+`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
 và không ghi đè cài đặt của bạn.

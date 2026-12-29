@@ -8,7 +8,7 @@ class FakeAudio:
     enabled = True; kind = None; app = ""; level = 0.0; beat = 0.0; extra = {}
     def start(self): pass
     def stop(self): pass
-app.AudioWatcher = lambda **kw: FakeAudio()
+app.platforms.AudioWatcher = lambda **kw: FakeAudio()
 app.save_settings = lambda s: None
 pet = app.Pet(); pet.stop_hook()
 ok = []

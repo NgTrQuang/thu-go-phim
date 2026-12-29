@@ -1,8 +1,9 @@
 """Thú Gõ Phím: linh vật (chó, mèo, ngựa, rắn) nằm trên desktop, gõ phím, cầm chuột, nghe nhạc cùng bạn.
 
 - Chỉ dùng thư viện chuẩn của Python (tkinter + ctypes), không cần cài gì thêm.
-- Không có mã mạng nào. Ghi xuống đĩa: file cài đặt %APPDATA%\\ChoGoPhim\\settings.json,
+- Không có mã mạng nào. Ghi xuống đĩa: file cài đặt settings.json (Windows: %APPDATA%\\ChoGoPhim),
   và (chỉ khi bạn bật "Khởi động cùng Windows") một dòng trong registry HKCU\\...\\Run.
+- Mọi phần phụ thuộc hệ điều hành nằm trong platforms/ (Windows đầy đủ, nơi khác chạy chế độ cơ bản).
 - Chuột phải để mở menu, bấm đúp để mở "Tuỳ chỉnh"; kéo bằng chuột trái để di chuyển.
   Ctrl + lăn = phóng to/thu nhỏ, Shift + lăn = thân thon/mập, Ctrl + Shift + lăn = cỡ đầu.
 
@@ -11,42 +12,38 @@ nằm trong thư mục pets/ (dog.py, cat.py, horse.py, snake.py).
 """
 import collections
 import copy
-import ctypes
 import json
 import math
 import os
 import random
-import sys
 import time
 import tkinter as tk
 import types
 
-from audio import AudioWatcher
-from keyhook import KeyHook, key_name, key_pos
+import platforms
+from keymap import key_name, key_pos
 from pets import SPECIES
 from pets.base import HP_BAND, INK, PINK, mix
+from scene import scene_for
 
-try:
-    ctypes.windll.shcore.SetProcessDpiAwareness(1)
-except Exception:
-    pass
+platforms.setup_process()
 
 APP_NAME = "Thú Gõ Phím"
 W, H = 340, 250
 OX = 0           # dịch cả cảnh theo chiều ngang (nếu cần thêm lề)
-TRANSPARENT = "#ff00fe"
 NOTE_COLORS = ("#7b61ff", "#ff6b8b", "#2bb3a3", "#f59f00")
 
 SCALES = {"Rất nhỏ": 50, "Nhỏ": 75, "Vừa": 100, "Lớn": 135, "Rất lớn": 175}
 SCALE_MIN, SCALE_MAX = 25, 200
 BODY_RANGE, HEAD_RANGE = (65, 120), (75, 110)
+FRAME_BUSY, FRAME_IDLE = 50, 100   # ms giữa hai khung hình: 20 hình/giây khi bận, 10 khi rảnh
 BROWSER_KINDS = {"music": "Nhạc", "video": "Video", "ignore": "Bỏ qua"}
 MOOD_NAMES = {
     "idle": "Thư giãn", "sleep": "Đang ngủ", "work": "Làm việc", "music": "Nghe nhạc",
     "workmusic": "Vừa làm vừa nghe nhạc", "call": "Đang họp / gọi", "video": "Xem video",
 }
 
-SETTINGS_PATH = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "ChoGoPhim", "settings.json")
+SETTINGS_PATH = os.path.join(platforms.settings_dir(), "settings.json")
 PER_PET_KEYS = ("look", "preset", "shape", "name", "custom_presets")  # lưu riêng cho từng linh vật
 
 
@@ -175,33 +172,22 @@ def save_settings(s):
         pass
 
 
+AUTOSTART_SUPPORTED = platforms.set_autostart is not None
+
+
 def set_autostart(on):
-    """Bật/tắt khởi động cùng Windows (chỉ ghi vào HKEY_CURRENT_USER của bạn)."""
-    try:
-        import winreg
-        path = r"Software\Microsoft\Windows\CurrentVersion\Run"
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE) as k:
-            if on:
-                exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-                if not os.path.exists(exe):
-                    exe = sys.executable
-                winreg.SetValueEx(k, "ChoGoPhim", 0, winreg.REG_SZ, f'"{exe}" "{os.path.abspath(__file__)}"')
-            else:
-                try:
-                    winreg.DeleteValue(k, "ChoGoPhim")
-                except FileNotFoundError:
-                    pass
-        return True
-    except Exception:
+    """Bật/tắt khởi động cùng máy. Trả về False nếu không làm được hoặc hệ điều hành chưa hỗ trợ."""
+    if not AUTOSTART_SUPPORTED:
         return False
+    return platforms.set_autostart(on, os.path.abspath(__file__))
 
 
 def parse_apps(text):
     out = set()
     for part in text.replace(";", ",").split(","):
-        p = part.strip().lower()
+        p = platforms.normalize_app(part)
         if p:
-            out.add(p if p.endswith(".exe") else p + ".exe")
+            out.add(p)
     return out
 
 
@@ -218,10 +204,9 @@ class Pet:
         self.root = tk.Tk()
         self.root.title(APP_NAME)
         self.root.overrideredirect(True)
-        self.root.config(bg=TRANSPARENT)
-        self.root.attributes("-transparentcolor", TRANSPARENT)
+        self.bg = platforms.setup_window(self.root)
         self.dpi = self.root.winfo_fpixels("1i") / 96.0
-        self.c = tk.Canvas(self.root, bg=TRANSPARENT, highlightthickness=0, bd=0)
+        self.c = tk.Canvas(self.root, bg=self.bg, highlightthickness=0, bd=0)
         self.c.pack(fill="both", expand=True)
         self.S = 1.0
         self.cur_alpha = None
@@ -249,20 +234,25 @@ class Pet:
         self.tag = None
         self.reset_transient(now)
 
-        self.audio = AudioWatcher(browser_kind=lambda: self.st["beh"]["browser"])
+        self.audio = platforms.AudioWatcher(browser_kind=lambda: self.st["beh"]["browser"])
         self.apply_runtime()
-        if sys.platform == "win32":
-            self.audio.start()
+        self.audio.start()
 
         self.c.bind("<ButtonPress-1>", self.drag_start)
         self.c.bind("<B1-Motion>", self.drag_move)
         self.c.bind("<ButtonRelease-1>", lambda e: self.save_pos())
         self.c.bind("<Double-Button-1>", lambda e: self.open_settings())
-        self.c.bind("<Button-3>", self.popup_menu)
-        self.c.bind("<Control-MouseWheel>", self.on_zoom_wheel)  # Ctrl + lăn chuột = phóng to/thu nhỏ
-        # Shift + lăn = thân thon/mập, Ctrl + Shift + lăn = cỡ đầu (chỉ khi con trỏ nằm trên linh vật)
-        self.c.bind("<Shift-MouseWheel>", lambda e: self.on_shape_wheel(e, "body", "Thân", BODY_RANGE))
-        self.c.bind("<Control-Shift-MouseWheel>", lambda e: self.on_shape_wheel(e, "head", "Đầu", HEAD_RANGE))
+        for ev in platforms.RIGHT_CLICK:
+            self.c.bind(ev, self.popup_menu)
+        # Ctrl + lăn = phóng to/thu nhỏ, Shift + lăn = thân thon/mập, Ctrl + Shift + lăn = cỡ đầu
+        # (chỉ khi con trỏ nằm trên linh vật). Linux báo lăn chuột bằng nút 4/5 thay vì <MouseWheel>.
+        wheel = {"Control": self.on_zoom_wheel,
+                 "Shift": lambda e: self.on_shape_wheel(e, "body", "Thân", BODY_RANGE),
+                 "Control-Shift": lambda e: self.on_shape_wheel(e, "head", "Đầu", HEAD_RANGE)}
+        for mod, fn in wheel.items():
+            self.c.bind(f"<{mod}-MouseWheel>", fn)
+            for btn, d in ((4, 120), (5, -120)):
+                self.c.bind(f"<{mod}-Button-{btn}>", lambda e, fn=fn, d=d: (setattr(e, "delta", d), fn(e)))
         self.root.protocol("WM_DELETE_WINDOW", self.quit)
 
         self.start_hook()
@@ -336,6 +326,8 @@ class Pet:
     def build_menu(self):
         m = tk.Menu(self.root, tearoff=0)
         m.add_command(label="", state="disabled")  # dòng trạng thái, cập nhật khi mở menu
+        if platforms.NOTE:
+            m.add_command(label=platforms.NOTE, state="disabled")
         m.add_separator()
         m.add_command(label="Tuỳ chỉnh…", command=self.open_settings)
         species = tk.Menu(m, tearoff=0)
@@ -357,10 +349,11 @@ class Pet:
         m.add_cascade(label="Đổi linh vật", menu=species)
         m.add_cascade(label="Đổi mẫu màu", menu=coat)
         m.add_cascade(label="Kích thước", menu=size)
-        m.add_checkbutton(label="Nhận biết nhạc / họp / video", variable=self.v_audio, command=self.on_menu)
-        m.add_cascade(label="Trình duyệt phát tiếng được tính là", menu=browser)
-        m.add_checkbutton(label="Chế độ riêng tư (ẩn tên phím)", variable=self.v_privacy, command=self.on_menu)
-        m.add_checkbutton(label="Tạm dừng theo dõi phím", variable=self.paused, command=self.on_pause)
+        if platforms.FULL:
+            m.add_checkbutton(label="Nhận biết nhạc / họp / video", variable=self.v_audio, command=self.on_menu)
+            m.add_cascade(label="Trình duyệt phát tiếng được tính là", menu=browser)
+            m.add_checkbutton(label="Chế độ riêng tư (ẩn tên phím)", variable=self.v_privacy, command=self.on_menu)
+            m.add_checkbutton(label="Tạm dừng theo dõi phím", variable=self.paused, command=self.on_pause)
         m.add_checkbutton(label="Luôn nằm trên cùng", variable=self.v_topmost, command=self.on_menu)
         m.add_separator()
         m.add_command(label="Thoát", command=self.quit)
@@ -369,7 +362,7 @@ class Pet:
     def popup_menu(self, e):
         label = f"{self.st['name'] or self.sp.DEFAULT_NAME} đang: {MOOD_NAMES[self.mood]}"
         if self.audio.kind and self.audio.app and not self.force_mood:
-            label += f"  ({self.audio.app.removesuffix('.exe')})"
+            label += f"  ({os.path.splitext(self.audio.app)[0]})"
         self.menu.entryconfig(0, label=label)
         self.menu.tk_popup(e.x_root, e.y_root)
 
@@ -449,8 +442,8 @@ class Pet:
             self.start_hook()
 
     def start_hook(self):
-        if sys.platform == "win32" and self.hook is None:
-            self.hook = KeyHook()
+        if platforms.KeyHook and self.hook is None:
+            self.hook = platforms.KeyHook()
             self.hook.start()
 
     def stop_hook(self):
@@ -524,7 +517,7 @@ class Pet:
         if self.st["privacy"]:
             return
         if fx["labels"]:
-            self.labels.append([key_name(vk, scan, flags), x, y - 22, now])
+            self.labels.append([key_name(vk, scan, flags, platforms.key_name_fallback), x, y - 22, now])
             del self.labels[:-8]
         # Phím đặc biệt
         ctrl = bool(self.held & CTRL_VKS)
@@ -686,7 +679,7 @@ class Pet:
             self.settings_win.render(now)
         busy = (self.mood not in ("idle", "sleep") or self.labels or self.hearts or self.bubble
                 or self.settings_win)
-        self.root.after(33 if busy else 100, self.tick)
+        self.root.after(FRAME_BUSY if busy else FRAME_IDLE, self.tick)
 
     # ---------- hàm vẽ cơ bản (toạ độ gốc, tự nhân hệ số S) ----------
     def k(self, kw):
@@ -893,6 +886,16 @@ class Pet:
 
     # ---------- vẽ cả cảnh ----------
     def draw(self, now):
+        """Ghi cả cảnh vào Scene rồi chỉ cập nhật những hình thay đổi lên canvas (xem scene.py)."""
+        canvas = self.c
+        self.c = scene = scene_for(canvas)
+        try:
+            self._draw_scene(now)
+        finally:
+            self.c = canvas
+        return scene.commit()
+
+    def _draw_scene(self, now):
         c = self.c
         c.delete("all")
         self.tag = None

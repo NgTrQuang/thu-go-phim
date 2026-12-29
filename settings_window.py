@@ -357,13 +357,18 @@ class SettingsWindow:
             ttk.Label(g, text=label).grid(row=r, column=0, sticky="w", pady=2)
             ttk.Entry(g, width=34, textvariable=self.bind(tk.StringVar(), "beh", key, None, self.runtime)).grid(
                 row=r, column=1, columnspan=3, sticky="w")
-        ttk.Label(g, text="Gõ tên file .exe, cách nhau bằng dấu phẩy. Ví dụ: mymusic.exe, foo",
+        ttk.Label(g, text="Gõ tên app (trên Windows là tên file .exe), cách nhau bằng dấu phẩy. Ví dụ: mymusic, foo",
                   foreground="#868e96").grid(row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
 
         g = ttk.LabelFrame(f, text="Hệ thống", padding=8)
         g.grid(row=2, column=0, sticky="ew", pady=4)
-        ttk.Checkbutton(g, text="Khởi động cùng Windows (áp dụng khi bấm Lưu)",
-                        variable=self.bind(tk.BooleanVar(), "beh", "autostart")).grid(row=0, column=0, sticky="w")
+        plat = self.core.platforms
+        ttk.Checkbutton(g, text=f"{plat.AUTOSTART_LABEL} (áp dụng khi bấm Lưu)",
+                        variable=self.bind(tk.BooleanVar(), "beh", "autostart"),
+                        state="normal" if self.core.AUTOSTART_SUPPORTED else "disabled").grid(
+            row=0, column=0, sticky="w")
+        if plat.NOTE:
+            ttk.Label(g, text=plat.NOTE + ".", foreground="#868e96").grid(row=1, column=0, sticky="w", pady=(4, 0))
 
     # ---------- Xem trước ----------
     def build_preview(self, body):
@@ -398,9 +403,11 @@ class SettingsWindow:
     # ---------- Lưu / Huỷ ----------
     def save(self):
         st = self.pet.st
-        if st["beh"]["autostart"] != self.backup["beh"]["autostart"] or st["beh"]["autostart"]:
+        if self.core.AUTOSTART_SUPPORTED and (
+                st["beh"]["autostart"] != self.backup["beh"]["autostart"] or st["beh"]["autostart"]):
             if not self.core.set_autostart(st["beh"]["autostart"]):
-                messagebox.showwarning("Khởi động cùng Windows", "Không ghi được registry.", parent=self.win)
+                messagebox.showwarning(self.core.platforms.AUTOSTART_LABEL,
+                                       "Không bật/tắt được khởi động cùng máy.", parent=self.win)
         self.core.save_settings(st)
         self.backup = copy.deepcopy(st)
         self.close()
