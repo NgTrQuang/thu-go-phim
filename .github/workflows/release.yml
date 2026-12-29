@@ -70,7 +70,8 @@ jobs:
           Đóng gói tự động bởi GitHub Actions từ mã nguồn của tag ${TAG}.
           NOTES
           if [ -n "$EXISTS" ]; then
-            gh release edit "$TAG" --notes-file notes.md
+            # --draft=false: xoá rồi đẩy lại tag làm GitHub chuyển Release về bản nháp, công bố lại
+            gh release edit "$TAG" --notes-file notes.md --tag "$TAG" --draft=false --latest
           else
             gh release create "$TAG" dist/ThuGoPhim.exe --title "Thú Gõ Phím ${TAG#v}" --notes-file notes.md
           fi
