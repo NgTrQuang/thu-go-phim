@@ -1,11 +1,18 @@
 # Thú Gõ Phím
 
+<p align="center"><img src="docs/images/1_bia.png" width="560" alt="Thú Gõ Phím: chó, mèo, ngựa, rắn gõ phím trên desktop"></p>
+
 Linh vật nằm trên desktop Windows (chó, mèo, ngựa, rắn) **gõ phím, cầm chuột, nghe nhạc cùng bạn**:
 đeo kính khi bạn làm việc, đeo tai nghe nhún theo nhạc, cầm mic khi bạn họp, mặc đồ theo ngày lễ,
 nhắc bạn nghỉ giải lao. Một app nhỏ cho vui:
 - **Nhẹ máy:** khoảng 35 MB RAM, CPU dưới 1% cả máy khi làm việc bình thường, gần 0% khi ẩn.
 - **Không dùng mạng**, không quảng cáo, không thu thập gì. Chỉ đọc mã phím để linh vật đập đúng phím, không ghép chữ, không lưu chữ.
 - Mã nguồn chỉ dùng thư viện có sẵn của Python (tkinter, ctypes).
+
+| | |
+|---|---|
+| <img src="docs/images/2_tam_trang.png" alt="Tâm trạng: làm việc, nghe nhạc, họp, xem video, ngủ"> | <img src="docs/images/3_ngay_le.png" alt="Ngày lễ: Tết, Năm mới, Trung thu, Halloween, Noel, sinh nhật"> |
+| <img src="docs/images/4_tuy_chinh.png" alt="Tuỳ chỉnh màu lông và phụ kiện"> | <img src="docs/images/5_cham_ban.png" alt="Nhắc nghỉ, uống nước và thống kê Hôm nay"> |
 
 ## Tải về và chạy (người dùng)
 1. Vào mục **[Releases](https://github.com/NgTrQuang/thu-go-phim/releases/latest)** của repo
@@ -127,6 +134,7 @@ Bật/tắt và xem thử từng dịp: Tuỳ chỉnh → Hiệu ứng, và ô "
 | `keymap.py` | Tên phím và vị trí phím trên bàn phím vẽ (không phụ thuộc hệ điều hành) |
 | `platforms/` | **Mọi phần phụ thuộc hệ điều hành**. `windows.py` (đầy đủ: `win_keyhook.py` nghe phím, `win_audio.py` nhận biết app phát tiếng, `win_tray.py` biểu tượng khay, `win_fullscreen.py` nhận biết app toàn màn hình), `basic.py` (chế độ cơ bản cho hệ khác) |
 | `tools/build.py`, `build.bat` | Đóng gói thành `dist\ThuGoPhim.exe` (tạo biểu tượng .ico từ `icon.py`) |
+| `docs/images/` | Ảnh minh hoạ trong README (vẽ từ chính code vẽ của app; số liệu ở ảnh "Hôm nay" là số mẫu) |
 | `tests/` | Kiểm thử hồi quy: `run_tests.bat` |
 
 ## Hệ điều hành
