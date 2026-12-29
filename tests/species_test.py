@@ -11,6 +11,7 @@ class FakeAudio:
     def start(self): pass
     def stop(self): pass
 app.platforms.AudioWatcher = lambda **kw: FakeAudio()
+app.platforms.Tray = None   # không tạo biểu tượng khay trong lúc kiểm thử
 app.save_settings = lambda s: None
 pet = app.Pet(); pet.stop_hook(); pet.process_pointer = lambda now: None
 pet.st["acc"]["hat"] = "none"

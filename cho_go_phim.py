@@ -20,6 +20,7 @@ import time
 import tkinter as tk
 import types
 
+import icon
 import platforms
 from keymap import key_name, key_pos
 from pets import SPECIES
@@ -235,6 +236,16 @@ class Pet:
         self.reset_transient(now)
 
         self.audio = platforms.AudioWatcher(browser_kind=lambda: self.st["beh"]["browser"])
+        self.hidden = False
+        self.closed = False
+        icon_rows = icon.pixels(32)
+        self.icon_img = icon.photo(self.root, 32, icon_rows)
+        self.root.iconphoto(True, self.icon_img)   # biểu tượng cho cửa sổ Tuỳ chỉnh, hộp thoại
+        self.tray = None
+        if platforms.Tray:
+            tray = platforms.Tray(icon_rows, APP_NAME)
+            if tray.start():
+                self.tray = tray
         self.apply_runtime()
         self.audio.start()
 
@@ -356,15 +367,81 @@ class Pet:
             m.add_checkbutton(label="Tạm dừng theo dõi phím", variable=self.paused, command=self.on_pause)
         m.add_checkbutton(label="Luôn nằm trên cùng", variable=self.v_topmost, command=self.on_menu)
         m.add_separator()
+        if self.tray:
+            m.add_command(label="Hiện linh vật" if self.hidden else "Ẩn linh vật (bấm biểu tượng ở khay để hiện lại)",
+                          command=self.toggle_hidden)
+        m.add_command(label="Đưa về góc màn hình", command=self.reset_position)
         m.add_command(label="Thoát", command=self.quit)
         self.menu = m
 
+    # ---------- ẩn / hiện, biểu tượng khay ----------
+    def toggle_hidden(self):
+        self.set_hidden(not self.hidden)
+
+    def set_hidden(self, hidden):
+        """Ẩn: thôi vẽ và thôi nghe phím (gần như không tốn CPU). Hiện lại từ biểu tượng khay."""
+        if hidden == self.hidden:
+            return
+        self.hidden = hidden
+        if hidden:
+            self.root.withdraw()
+            self.stop_hook()
+            self.held.clear()
+        else:
+            self.root.deiconify()
+            self.root.attributes("-topmost", self.st["topmost"])
+            if not self.paused.get():
+                self.start_hook()
+            self.reset_transient()
+        self.build_menu()
+
+    def reset_position(self):
+        self.st["x"] = self.st["y"] = None
+        self.set_hidden(False)
+        self.apply_runtime()
+        save_settings(self.st)
+
+    @property
+    def tray_actions(self):
+        def pause():
+            self.paused.set(not self.paused.get())
+            if not self.hidden:
+                self.on_pause()
+        return {1: self.toggle_hidden, 2: lambda: (self.set_hidden(False), self.open_settings()),
+                3: self.reset_position, 4: pause, 9: self.quit}
+
+    def process_tray(self):
+        if not self.tray:
+            return
+        q = self.tray.events
+        while not q.empty():
+            ev = q.get_nowait()
+            if ev[0] == "left":
+                self.toggle_hidden()
+            elif ev[0] == "cmd" and ev[1] in self.tray_actions:
+                self.tray_actions[ev[1]]()
+        self.tray.menu = [
+            (1, "Hiện linh vật" if self.hidden else "Ẩn linh vật", False, True, True),
+            (2, "Tuỳ chỉnh…", False, True, False),
+            (3, "Đưa về góc màn hình", False, True, False),
+            None,
+            (4, "Tạm dừng theo dõi phím", self.paused.get(), bool(platforms.KeyHook), False),
+            None,
+            (9, "Thoát", False, True, False),
+        ]
+        name = self.st["name"] or self.sp.DEFAULT_NAME
+        state = "đang ẩn" if self.hidden else MOOD_NAMES[self.mood].lower()
+        self.tray.set_tip(f"{APP_NAME} – {name}: {state}")
+
     def popup_menu(self, e):
+        self.show_menu(e.x_root, e.y_root)
+
+    def show_menu(self, x, y):
         label = f"{self.st['name'] or self.sp.DEFAULT_NAME} đang: {MOOD_NAMES[self.mood]}"
         if self.audio.kind and self.audio.app and not self.force_mood:
             label += f"  ({os.path.splitext(self.audio.app)[0]})"
         self.menu.entryconfig(0, label=label)
-        self.menu.tk_popup(e.x_root, e.y_root)
+        self.menu.tk_popup(x, y)
 
     def switch_species(self, key):
         """Đổi linh vật. Mỗi con giữ riêng màu, mẫu, vóc dáng, tên của nó."""
@@ -463,6 +540,11 @@ class Pet:
         save_settings(self.st)
 
     def quit(self):
+        if self.closed:
+            return
+        self.closed = True
+        if self.tray:
+            self.tray.stop()
         self.stop_hook()
         self.audio.stop()
         if self.settings_win:
@@ -659,6 +741,14 @@ class Pet:
     # ---------- vòng lặp ----------
     def tick(self):
         now = time.monotonic()
+        self.process_tray()
+        if self.closed:                      # vừa chọn "Thoát" từ khay
+            return
+        if self.hidden:                      # đang ẩn: chỉ chờ lệnh từ biểu tượng khay
+            if self.settings_win:
+                self.settings_win.render(now)
+            self.root.after(FRAME_BUSY if self.settings_win else 250, self.tick)
+            return
         self.process_keys(now)
         self.check_hold_fix(now)
         self.process_pointer(now)

@@ -17,6 +17,7 @@ class FakeAudio:
 
 
 app.platforms.AudioWatcher = lambda **kw: FakeAudio()
+app.platforms.Tray = None   # không tạo biểu tượng khay trong lúc kiểm thử
 OPTS = ("fill", "outline", "width", "text", "font", "smooth", "capstyle", "joinstyle", "anchor", "dash")
 ok = []
 def check(c, l): ok.append(bool(c)); print(("PASS " if c else "FAIL ") + l)

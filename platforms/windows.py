@@ -5,6 +5,7 @@ import sys
 
 from .win_audio import AudioWatcher  # noqa: F401
 from .win_keyhook import KeyHook, key_name_fallback  # noqa: F401
+from .win_tray import Tray  # noqa: F401
 
 NAME = "windows"
 FULL = True

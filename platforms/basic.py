@@ -15,6 +15,7 @@ NOTE = "Chế độ cơ bản: chưa nghe phím & nhạc trên hệ điều hàn
 AUTOSTART_LABEL = "Khởi động cùng máy (chưa hỗ trợ trên hệ điều hành này)"
 set_autostart = None
 KeyHook = None
+Tray = None              # chưa có biểu tượng khay / thanh menu
 # macOS: chuột phải là Button-2, hoặc Ctrl + bấm chuột trái
 RIGHT_CLICK = ("<Button-2>", "<Control-Button-1>") if sys.platform == "darwin" else ("<Button-3>",)
 OPAQUE_BG = "#f1f3f5"     # nền dự phòng khi không làm được trong suốt
