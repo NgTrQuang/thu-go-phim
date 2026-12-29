@@ -18,7 +18,9 @@ Một app nhỏ cho vui: **nhẹ máy** (khoảng 33 MB RAM, CPU dưới 1% cả
 | Ctrl + Shift + lăn chuột | Cỡ đầu |
 | **Biểu tượng dấu chân ở khay** (cạnh đồng hồ) | Bấm trái: ẩn / hiện linh vật. Bấm phải: menu nhanh (Tuỳ chỉnh, Đưa về góc màn hình, Tạm dừng, Thoát) |
 
-Khi ẩn, app thôi vẽ và thôi nghe phím (gần như không tốn CPU). Trên Windows 11, biểu tượng mới
+Khi ẩn, app thôi vẽ và thôi nghe phím (gần như không tốn CPU).
+**Tự ẩn khi có app toàn màn hình** (xem phim, trình chiếu, chơi game) trên cùng màn hình với linh vật,
+hiện lại khi thoát; cửa sổ phóng to bình thường không tính. Tắt trong menu hoặc Tuỳ chỉnh → Hành vi. Trên Windows 11, biểu tượng mới
 có thể nằm trong mục "^" (biểu tượng ẩn): kéo nó ra thanh tác vụ để luôn thấy.
 
 Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe, nhún nhịp), vừa làm vừa nghe,
@@ -38,7 +40,7 @@ Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe
 | `scene.py` | Vẽ tăng dần: chỉ cập nhật những hình thay đổi giữa hai khung (giảm mạnh CPU) |
 | `icon.py` | Biểu tượng dấu chân vẽ bằng code (dùng cho khay và cửa sổ Tuỳ chỉnh) |
 | `keymap.py` | Tên phím và vị trí phím trên bàn phím vẽ (không phụ thuộc hệ điều hành) |
-| `platforms/` | **Mọi phần phụ thuộc hệ điều hành**. `windows.py` (đầy đủ: `win_keyhook.py` nghe phím, `win_audio.py` nhận biết app phát tiếng, `win_tray.py` biểu tượng khay), `basic.py` (chế độ cơ bản cho hệ khác) |
+| `platforms/` | **Mọi phần phụ thuộc hệ điều hành**. `windows.py` (đầy đủ: `win_keyhook.py` nghe phím, `win_audio.py` nhận biết app phát tiếng, `win_tray.py` biểu tượng khay, `win_fullscreen.py` nhận biết app toàn màn hình), `basic.py` (chế độ cơ bản cho hệ khác) |
 | `tests/` | Kiểm thử hồi quy: `run_tests.bat` |
 
 ## Hệ điều hành
@@ -49,10 +51,11 @@ Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe
 | Nhận biết nhạc / họp / video | ✔ | chưa |
 | Khởi động cùng máy | ✔ | chưa |
 | Biểu tượng khay / thanh menu | ✔ | chưa |
+| Tự ẩn khi có app toàn màn hình | ✔ | chưa |
 
 Chế độ cơ bản **chưa được chạy thử trên máy Mac/Linux thật**. Chạy thử nó ngay trên Windows:
 `set THU_GO_PHIM_PLATFORM=basic` rồi `python cho_go_phim.py`.
 
 ## Kiểm thử
-`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
+`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay, `fullscreen_test.py`: tự ẩn — màn hình chớp đen khoảng 4 giây). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
 và không ghi đè cài đặt của bạn.

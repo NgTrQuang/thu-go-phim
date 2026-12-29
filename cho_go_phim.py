@@ -63,7 +63,7 @@ DEFAULTS = {
     "fx": dict(labels=True, notes=True, hearts=True, sweat=True, combo=True, bubbles=True, bursts=True,
                opacity=100, fade_hover=False, scale=100),
     "beh": dict(sleep_after=60, combo_min=30, sweat_kps=6, fix_count=4, audio=True, browser="music",
-                music_apps="", call_apps="", video_apps="", autostart=False),
+                music_apps="", call_apps="", video_apps="", autostart=False, autohide=True),
     "privacy": False,
     "topmost": True,
     "x": None,
@@ -73,6 +73,7 @@ CTRL_VKS = {0x11, 0xA2, 0xA3}
 VK_S, VK_Z, VK_BACK, VK_DELETE, VK_ENTER = 0x53, 0x5A, 0x08, 0x2E, 0x0D
 MODIFIER_VKS = {0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5}
 FIX_WINDOW = 3.0      # giây: cửa sổ đếm số lần sửa
+FS_POLL, FS_CONFIRM = 0.5, 2   # kiểm tra toàn màn hình mỗi 0,5 giây; ẩn khi thấy 2 lần liền (khoảng 1 giây)
 FIX_HOLD = 0.6        # giây: giữ đè Backspace/Delete lâu hơn = đang xoá nhiều
 CLEAN_KEYS = 12       # số phím gõ trơn tru sau khi sửa để khen "ổn rồi!"
 
@@ -236,7 +237,10 @@ class Pet:
         self.reset_transient(now)
 
         self.audio = platforms.AudioWatcher(browser_kind=lambda: self.st["beh"]["browser"])
-        self.hidden = False
+        self.hidden = False          # người dùng tự ẩn (bấm biểu tượng khay / menu)
+        self.auto_hidden = False     # tạm ẩn vì có app toàn màn hình
+        self.fs_hits, self.next_fs = 0, 0.0
+        self.v_autohide = tk.BooleanVar()
         self.closed = False
         icon_rows = icon.pixels(32)
         self.icon_img = icon.photo(self.root, 32, icon_rows)
@@ -329,6 +333,9 @@ class Pet:
         self.v_topmost.set(st["topmost"])
         self.v_audio.set(st["beh"]["audio"])
         self.v_browser.set(st["beh"]["browser"])
+        self.v_autohide.set(st["beh"]["autohide"])
+        if not st["beh"]["autohide"] and self.auto_hidden:
+            self.set_auto_hidden(False)
         self.build_menu()
 
     def all_presets(self):
@@ -366,6 +373,8 @@ class Pet:
             m.add_checkbutton(label="Chế độ riêng tư (ẩn tên phím)", variable=self.v_privacy, command=self.on_menu)
             m.add_checkbutton(label="Tạm dừng theo dõi phím", variable=self.paused, command=self.on_pause)
         m.add_checkbutton(label="Luôn nằm trên cùng", variable=self.v_topmost, command=self.on_menu)
+        if platforms.fullscreen_on:
+            m.add_checkbutton(label="Tự ẩn khi có app toàn màn hình", variable=self.v_autohide, command=self.on_menu)
         m.add_separator()
         if self.tray:
             m.add_command(label="Hiện linh vật" if self.hidden else "Ẩn linh vật (bấm biểu tượng ở khay để hiện lại)",
@@ -383,17 +392,46 @@ class Pet:
         if hidden == self.hidden:
             return
         self.hidden = hidden
-        if hidden:
+        self.apply_visibility()
+        self.build_menu()
+
+    def set_auto_hidden(self, on):
+        if on != self.auto_hidden:
+            self.auto_hidden = on
+            self.apply_visibility()
+
+    @property
+    def invisible(self):
+        return self.hidden or self.auto_hidden
+
+    def apply_visibility(self):
+        shown = self.root.state() != "withdrawn"
+        if self.invisible and shown:
             self.root.withdraw()
             self.stop_hook()
             self.held.clear()
-        else:
+        elif not self.invisible and not shown:
             self.root.deiconify()
             self.root.attributes("-topmost", self.st["topmost"])
             if not self.paused.get():
                 self.start_hook()
             self.reset_transient()
-        self.build_menu()
+
+    def check_fullscreen(self, now):
+        """Tự ẩn khi có app toàn màn hình trên cùng màn hình với linh vật, hiện lại khi thoát."""
+        if not platforms.fullscreen_on or not self.st["beh"]["autohide"] or now < self.next_fs:
+            return
+        self.next_fs = now + FS_POLL
+        w, h = int(W * self.S), int(H * self.S)
+        try:
+            fs = platforms.fullscreen_on(self.st["x"] + w / 2, self.st["y"] + h / 2)
+        except Exception:
+            fs = False
+        self.fs_hits = self.fs_hits + 1 if fs else 0
+        if fs and self.fs_hits >= FS_CONFIRM:
+            self.set_auto_hidden(True)
+        elif not fs:
+            self.set_auto_hidden(False)
 
     def reset_position(self):
         self.st["x"] = self.st["y"] = None
@@ -405,7 +443,7 @@ class Pet:
     def tray_actions(self):
         def pause():
             self.paused.set(not self.paused.get())
-            if not self.hidden:
+            if not self.invisible:
                 self.on_pause()
         return {1: self.toggle_hidden, 2: lambda: (self.set_hidden(False), self.open_settings()),
                 3: self.reset_position, 4: pause, 9: self.quit}
@@ -430,7 +468,8 @@ class Pet:
             (9, "Thoát", False, True, False),
         ]
         name = self.st["name"] or self.sp.DEFAULT_NAME
-        state = "đang ẩn" if self.hidden else MOOD_NAMES[self.mood].lower()
+        state = ("đang ẩn" if self.hidden else "tạm ẩn (có app toàn màn hình)" if self.auto_hidden
+                 else MOOD_NAMES[self.mood].lower())
         self.tray.set_tip(f"{APP_NAME} – {name}: {state}")
 
     def popup_menu(self, e):
@@ -473,6 +512,7 @@ class Pet:
         st["privacy"] = self.v_privacy.get()
         st["topmost"] = self.v_topmost.get()
         st["beh"]["audio"] = self.v_audio.get()
+        st["beh"]["autohide"] = self.v_autohide.get()
         st["beh"]["browser"] = self.v_browser.get()
         self.apply_runtime()
         save_settings(st)
@@ -744,7 +784,8 @@ class Pet:
         self.process_tray()
         if self.closed:                      # vừa chọn "Thoát" từ khay
             return
-        if self.hidden:                      # đang ẩn: chỉ chờ lệnh từ biểu tượng khay
+        self.check_fullscreen(now)
+        if self.invisible:                      # đang ẩn: chỉ chờ lệnh từ biểu tượng khay
             if self.settings_win:
                 self.settings_win.render(now)
             self.root.after(FRAME_BUSY if self.settings_win else 250, self.tick)

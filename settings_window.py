@@ -367,8 +367,11 @@ class SettingsWindow:
                         variable=self.bind(tk.BooleanVar(), "beh", "autostart"),
                         state="normal" if self.core.AUTOSTART_SUPPORTED else "disabled").grid(
             row=0, column=0, sticky="w")
+        ttk.Checkbutton(g, text="Tự ẩn khi có app toàn màn hình (xem phim, trình chiếu, chơi game)",
+                        variable=self.bind(tk.BooleanVar(), "beh", "autohide", None, self.runtime),
+                        state="normal" if plat.fullscreen_on else "disabled").grid(row=1, column=0, sticky="w")
         if plat.NOTE:
-            ttk.Label(g, text=plat.NOTE + ".", foreground="#868e96").grid(row=1, column=0, sticky="w", pady=(4, 0))
+            ttk.Label(g, text=plat.NOTE + ".", foreground="#868e96").grid(row=2, column=0, sticky="w", pady=(4, 0))
 
     # ---------- Xem trước ----------
     def build_preview(self, body):

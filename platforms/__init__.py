@@ -11,6 +11,7 @@ Mỗi module cung cấp cùng một bộ tên:
     settings_dir() -> đường dẫn         thư mục lưu settings.json
     KeyHook                             lớp nghe phím (None nếu không có)
     Tray                                biểu tượng khay hệ thống (None nếu không có)
+    fullscreen_on(x, y) -> bool         có app toàn màn hình trên màn hình chứa (x, y) (None nếu không biết)
     key_name_fallback(scan, flags)      tên phím theo hệ điều hành, hoặc None
     AudioWatcher                        theo dõi app đang phát tiếng (bản rỗng nếu không có)
     normalize_app(name)                 chuẩn hoá tên app người dùng nhập ("spotify" -> "spotify.exe")
