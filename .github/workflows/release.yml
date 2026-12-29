@@ -44,9 +44,13 @@ jobs:
           cat > notes.md <<NOTES
           ## Tải về và chạy
           1. Tải **ThuGoPhim.exe** ở mục *Assets* bên dưới (khoảng ${SIZE} MB, chỉ cho Windows 10/11).
-          2. Bấm đúp để chạy. Không cần cài Python hay thứ gì khác.
-          3. Lần đầu mở, Windows SmartScreen có thể báo "Windows protected your PC" vì file chưa có chữ ký số:
-             bấm **More info** → **Run anyway**.
+          2. **Bỏ chặn file một lần** (file chưa có chữ ký số nên Windows chặn file tải từ Internet):
+             chuột phải vào file → **Properties** → tick **Unblock** → **OK**.
+             Hoặc PowerShell: \`Unblock-File "\$env:USERPROFILE\\Downloads\\ThuGoPhim.exe"\`
+          3. Bấm đúp để chạy. Không cần cài Python hay thứ gì khác.
+
+          Nếu hiện "Windows protected your PC": có **More info** thì bấm vào rồi **Run anyway**;
+          nếu chỉ có nút **Don't run** thì bấm nó, làm bước 2 (Unblock) rồi mở lại.
 
           Linh vật hiện ở góc dưới bên phải màn hình, có biểu tượng dấu chân ở khay (cạnh đồng hồ).
           Bấm đúp vào linh vật để mở Tuỳ chỉnh; chuột phải để mở menu (Thoát nằm cuối menu).

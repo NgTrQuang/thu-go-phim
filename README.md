@@ -11,9 +11,24 @@ nhắc bạn nghỉ giải lao. Một app nhỏ cho vui:
 1. Vào mục **[Releases](https://github.com/NgTrQuang/thu-go-phim/releases/latest)** của repo
    (hoặc mục *Tags* → chọn phiên bản mới nhất).
 2. Ở phần **Assets**, tải **`ThuGoPhim.exe`** (một file khoảng 9 MB, Windows 10/11).
-3. Bấm đúp để chạy. **Không cần cài Python** hay thứ gì khác; có thể để file ở đâu cũng được.
-4. Lần đầu mở, Windows SmartScreen có thể báo *"Windows protected your PC"* vì file chưa có chữ ký số:
-   bấm **More info** → **Run anyway**. Mỗi bản phát hành có ghi mã SHA-256 để bạn đối chiếu nếu muốn.
+3. **Bỏ chặn file một lần** (vì file chưa có chữ ký số, Windows chặn file tải từ Internet):
+   chuột phải vào `ThuGoPhim.exe` → **Properties** → tab *General* → tick ô **Unblock** ở dưới cùng → **OK**.
+   Hoặc mở PowerShell và chạy (đổi đường dẫn nếu bạn lưu file chỗ khác):
+   ```powershell
+   Unblock-File "$env:USERPROFILE\Downloads\ThuGoPhim.exe"
+   ```
+4. Bấm đúp để chạy. **Không cần cài Python** hay thứ gì khác; có thể để file ở đâu cũng được.
+
+### Nếu hiện "Windows protected your PC"
+Đó là Microsoft Defender SmartScreen: file chưa có chữ ký số và chưa nhiều người tải nên chưa được "tin".
+- Có dòng chữ **More info**: bấm vào đó → bấm **Run anyway**.
+- **Chỉ có nút "Don't run"** (không có Run anyway): máy đang bật chế độ chặn hẳn
+  (*Windows Security → App & browser control → Reputation-based protection → Check apps and files = Block*).
+  Bấm Don't run, rồi làm bước 3 (**Unblock**) ở trên và mở lại. Cách này chỉ bỏ chặn đúng file này,
+  không cần tắt chế độ bảo vệ của Windows.
+- Muốn chắc file không bị sửa: so mã SHA-256 ghi trong trang phát hành với
+  `Get-FileHash "$env:USERPROFILE\Downloads\ThuGoPhim.exe"` (PowerShell). File được GitHub Actions
+  đóng gói tự động từ đúng mã nguồn của tag đó.
 
 Linh vật hiện ở góc dưới bên phải màn hình, kèm biểu tượng dấu chân ở khay (cạnh đồng hồ).
 - **Muốn tự chạy khi bật máy:** bấm đúp linh vật → Tuỳ chỉnh → Hành vi → "Khởi động cùng Windows" → Lưu.
