@@ -33,6 +33,22 @@ có thể nằm trong mục "^" (biểu tượng ẩn): kéo nó ra thanh tác v
 Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe, nhún nhịp), vừa làm vừa nghe,
 đang họp (mic, "suỵt"), xem video (bỏng ngô), ngủ. Phím đặc biệt: Ctrl+S, Enter, gõ sai (Backspace/Delete/Ctrl+Z).
 
+## Ngày lễ & giờ trong ngày
+| Khi nào | Linh vật |
+|---|---|
+| Năm mới (31/12–1/1) | Mũ tiệc, pháo hoa sau lưng |
+| Tết Nguyên Đán (30 Tết–mùng 3) | Khăn đỏ, bao lì xì trên bàn |
+| Trung thu (14–15/8 âm lịch) | Đèn ông sao |
+| Halloween (31/10) | Đội bí ngô |
+| Noel (20–26/12) | Mũ Noel |
+| Sinh nhật bạn (nhập ngày/tháng trong Tuỳ chỉnh) | Mũ tiệc, bánh kem có nến, hoa giấy |
+| 5h–9h | Cốc cà phê bốc khói, chào buổi sáng |
+| 11h30–13h | Hộp cơm, "ăn trưa chưa?" |
+| 23h–5h | Mắt díp, ngáp, nhắc đi ngủ (tối đa 1 lần / 30 phút) |
+
+Âm lịch tính bằng thuật toán thiên văn cho lịch Việt Nam (`occasions.py`), không cần mạng.
+Bật/tắt và xem thử từng dịp: Tuỳ chỉnh → Hiệu ứng, và ô "Xem thử dịp" dưới khung xem trước.
+
 ## Quyền riêng tư
 - Chỉ đọc **mã phím** để linh vật đập đúng phím, không ghép chữ, không lưu, không gửi đi đâu.
 - Nhận biết nhạc/họp/video bằng danh sách app đang phát tiếng của Windows, không thu âm.
@@ -46,6 +62,7 @@ Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe
 | `settings_window.py` | Cửa sổ Tuỳ chỉnh |
 | `scene.py` | Vẽ tăng dần: chỉ cập nhật những hình thay đổi giữa hai khung (giảm mạnh CPU) |
 | `icon.py` | Biểu tượng dấu chân vẽ bằng code (dùng cho khay và cửa sổ Tuỳ chỉnh) |
+| `occasions.py` | Lịch âm, chọn dịp lễ và giờ trong ngày |
 | `keymap.py` | Tên phím và vị trí phím trên bàn phím vẽ (không phụ thuộc hệ điều hành) |
 | `platforms/` | **Mọi phần phụ thuộc hệ điều hành**. `windows.py` (đầy đủ: `win_keyhook.py` nghe phím, `win_audio.py` nhận biết app phát tiếng, `win_tray.py` biểu tượng khay, `win_fullscreen.py` nhận biết app toàn màn hình), `basic.py` (chế độ cơ bản cho hệ khác) |
 | `tools/build.py`, `build.bat` | Đóng gói thành `dist\ThuGoPhim.exe` (tạo biểu tượng .ico từ `icon.py`) |
@@ -65,5 +82,5 @@ Chế độ cơ bản **chưa được chạy thử trên máy Mac/Linux thật*
 `set THU_GO_PHIM_PLATFORM=basic` rồi `python cho_go_phim.py`.
 
 ## Kiểm thử
-`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay, `fullscreen_test.py`: tự ẩn — màn hình chớp đen khoảng 4 giây, `package_test.py`: đóng gói). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
+`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay, `fullscreen_test.py`: tự ẩn — màn hình chớp đen khoảng 4 giây, `package_test.py`: đóng gói, `fun_test.py`: ngày lễ & giờ trong ngày). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
 và không ghi đè cài đặt của bạn.

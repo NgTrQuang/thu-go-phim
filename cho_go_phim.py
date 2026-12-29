@@ -12,6 +12,7 @@ nằm trong thư mục pets/ (dog.py, cat.py, horse.py, snake.py).
 """
 import collections
 import copy
+import datetime
 import json
 import math
 import os
@@ -21,6 +22,7 @@ import tkinter as tk
 import types
 
 import icon
+import occasions
 import platforms
 from keymap import key_name, key_pos
 from pets import SPECIES
@@ -64,6 +66,8 @@ DEFAULTS = {
                opacity=100, fade_hover=False, scale=100),
     "beh": dict(sleep_after=60, combo_min=30, sweat_kps=6, fix_count=4, audio=True, browser="music",
                 music_apps="", call_apps="", video_apps="", autostart=False, autohide=True),
+    # Ngày lễ & giờ trong ngày. birthday: "dd/mm" hoặc trống. greeted: ngày đã chào (để chỉ chào 1 lần/ngày)
+    "fun": dict(occasions=True, daytime=True, birthday="", greeted=""),
     "privacy": False,
     "topmost": True,
     "x": None,
@@ -151,8 +155,10 @@ def load_settings():
     s = {"species": key, **_clean_pet(key, data)}
     saved = data.get("saved") if isinstance(data.get("saved"), dict) else {}
     s["saved"] = {k: _clean_pet(k, v) for k, v in saved.items() if k in SPECIES and k != key}
-    for sec in ("acc", "fx", "beh"):
+    for sec in ("acc", "fx", "beh", "fun"):
         s[sec] = _clean(DEFAULTS[sec], data.get(sec))
+    if s["fun"]["birthday"] and not occasions.parse_birthday(s["fun"]["birthday"]):
+        s["fun"]["birthday"] = ""
     for k in ("privacy", "topmost"):
         s[k] = data[k] if isinstance(data.get(k), bool) else DEFAULTS[k]
     for k in ("x", "y"):
@@ -216,6 +222,9 @@ class Pet:
         self.hook = None
         self.settings_win = None
         self.force_mood = None
+        self.force_occasion = None   # xem thử dịp / giờ trong ngày (từ cửa sổ Tuỳ chỉnh)
+        self.occ = self.dayt = None
+        self.next_fun, self.next_late_nag, self.next_yawn, self.lunch_said = 0.0, 0.0, 0.0, ""
         self.paused = tk.BooleanVar(value=False)
         self.v_species = tk.StringVar()
         self.v_preset = tk.StringVar()
@@ -739,6 +748,39 @@ class Pet:
         else:
             self.mouse_off = [v * 0.94 for v in self.mouse_off]
 
+    def update_fun(self, now):
+        """Dịp đặc biệt hôm nay, giờ trong ngày, lời chào (mỗi ngày một lần) và nhắc khi thức khuya."""
+        fun = self.st["fun"]
+        force = self.force_occasion
+        if force or now >= self.next_fun:
+            self.next_fun = now + 30
+            today = datetime.datetime.now()
+            if force:
+                self.occ = force if force in occasions.NAMES else None
+                self.dayt = force if force in occasions.DAYTIME_NAMES else None
+            else:
+                self.occ = occasions.occasion(today.date(), fun["birthday"]) if fun["occasions"] else None
+                self.dayt = occasions.daytime(today) if fun["daytime"] else None
+        if force or now - self.last_input > 2:
+            return                                   # chỉ nói khi bạn đang dùng máy
+        day = datetime.date.today().isoformat()
+        if fun["greeted"] != day:
+            fun["greeted"] = day
+            greet = occasions.GREETINGS.get(self.occ or self.dayt or "")
+            if greet:
+                self.say(greet, 4)
+            save_settings(self.st)
+        elif self.dayt == "lunch" and self.lunch_said != day:
+            self.lunch_said = day
+            self.say("ăn trưa chưa? 🍱", 3)
+        elif self.dayt == "late":
+            if now - self.last_work < 3 and now >= self.next_late_nag:
+                self.next_late_nag = now + 1800      # tối đa 1 lần / 30 phút
+                self.say("khuya rồi, ngủ đi~ 🌙", 4)
+            elif now >= self.next_yawn and not self.bubble:
+                self.next_yawn = now + random.uniform(150, 300)
+                self.say("oáp~", 1.4)
+
     def update_mood(self, now):
         beh, fx = self.st["beh"], self.st["fx"]
         working = now - self.last_work < 3
@@ -797,6 +839,7 @@ class Pet:
         self.check_hold_fix(now)
         self.process_pointer(now)
         self.update_mood(now)
+        self.update_fun(now)
         self.labels = [l for l in self.labels if now - l[3] < 0.8]
         self.hearts = [h for h in self.hearts if now - h[1] < 1.2]
         self.notes = [n for n in self.notes if now - n[1] < 1.8]
@@ -938,6 +981,18 @@ class Pet:
                 self.oval(ex + 1, y - ay + 3, ex + 6, y - ay + 9, fill="#ffffff", outline="")
                 if c.mood == "video":
                     self.oval(ex - 6, y + 3, ex - 2, y + 7, fill="#ffffff", outline="")
+                elif c.dayt == "late":                # đêm khuya: mí mắt díp xuống, mép mí võng cong
+                    R = 1.1
+                    pts = []
+                    for i in range(9):                # nửa trên của mắt, từ phải sang trái
+                        th = math.pi * i / 8
+                        pts += [ex + ax * R * math.cos(th), y - ay * R * math.sin(th)]
+                    edge = []                         # mép mí: võng xuống ở giữa
+                    for i in range(9):
+                        t = i / 8
+                        edge += [ex - ax * R + 2 * ax * R * t, y + ay * 0.05 + ay * 0.5 * math.sin(math.pi * t)]
+                    self.poly(*pts, *edge, fill=c.lk["fur"], outline="")
+                    self.line(*edge, fill=INK, width=2.5, capstyle="round")
             if lashes and not (c.petting or c.mood == "music"):
                 out = 1 if ex > 150 else -1
                 for i in range(3):
@@ -981,7 +1036,10 @@ class Pet:
     def draw_hat(self, c, cx, top, band_y, hw, bow):
         acc = c.acc
         hc = acc["hat_color"]
-        if acc["hat"] == "beanie":
+        special = {"newyear": "party", "birthday": "party", "christmas": "santa", "halloween": "pumpkin"}.get(c.occ)
+        if special:
+            self.draw_occasion_hat(special, cx, top, band_y, hw)
+        elif acc["hat"] == "beanie":
             self.poly(cx - hw, band_y + 10, cx - hw * 0.93, top + 12, cx, top, cx + hw * 0.93, top + 12,
                       cx + hw, band_y + 10, smooth=True, fill=hc, outline=INK, width=2)
             self.rrect(cx - hw - 4, band_y, cx + hw + 4, band_y + 18, 8, fill=mix(hc, "#ffffff", 0.35),
@@ -1002,6 +1060,9 @@ class Pet:
 
     def draw_collar(self, c, pts, charm_xy):
         acc = c.acc
+        if c.occ == "tet":
+            self.draw_scarf(pts)
+            return
         if not acc["collar"]:
             return
         tag = self.tag
@@ -1044,7 +1105,11 @@ class Pet:
             beat=max(0.0, 1 - (now - self.cur_beat) / 0.3) if musical else 0.0,
             happy=petting or typing or musical, blink=self.next_blink <= now <= self.next_blink + 0.15,
             bw=self.st["shape"]["body"] / 100, hs=self.st["shape"]["head"] / 100,
-            scratching=now < self.scratch_until, dark=mix(self.look["fur"], "#000000", 0.35))
+            scratching=now < self.scratch_until, dark=mix(self.look["fur"], "#000000", 0.35),
+            occ=self.occ, dayt=self.dayt)
+
+        if ctx.occ == "newyear":
+            self.draw_fireworks(now)
 
         # 1) Phía sau: đuôi, thân (tag "body" để co giãn ngang theo độ mập), vòng cổ
         sp.draw_back(self, ctx)
@@ -1077,6 +1142,10 @@ class Pet:
         self.oval(mx - 16, my - 22, mx + 16, my + 22, fill="#fafafa", outline=INK, width=2)
         self.line(mx, my + 6, mx, my + 22, fill=INK, width=1)
         self.rrect(mx - 2.5, my + 9, mx + 2.5, my + 17, 2, fill="#9aa6b2", outline="")
+        prop = ({"birthday": "cake", "tet": "envelope", "midautumn": "lantern"}.get(ctx.occ)
+                or {"morning": "coffee", "lunch": "lunchbox"}.get(ctx.dayt))
+        if prop:
+            self.draw_desk_prop(prop, now)
         if mood == "video":
             self.tag = "popcorn"
             self.draw_popcorn(now)
@@ -1127,6 +1196,8 @@ class Pet:
         if ctx.asleep:
             z = (now * 0.6) % 1
             self.text(205 + z * 15, 30 - z * 25, "z", 14 + z * 6, fill=INK)
+        if ctx.occ == "birthday":
+            self.draw_confetti(now)
         if self.bubble:
             self.draw_bubble(self.bubble[0])
         if self.paused.get():
@@ -1135,6 +1206,118 @@ class Pet:
             self.text(150, 14, "không nghe được phím", 12, fill="#c0392b")
         if OX:
             c.move("all", OX * self.S, 0)
+
+    # ---------- ngày lễ & giờ trong ngày ----------
+    def draw_occasion_hat(self, kind, cx, top, band_y, hw):
+        if kind == "party":                       # mũ tiệc hình nón, đội nghiêng
+            bx, half = cx + hw * 0.3, hw * 0.34
+            by = max(band_y + 6, 42)                # đầu sát mép trên (ngựa): hạ chân mũ để mũ không bị cắt
+            ax, ay = cx + hw * 0.58, by - 34
+            self.poly(bx - half, by, ax, ay, bx + half, by, fill="#ffd43b", outline=INK, width=2)
+            for t, col in ((0.38, "#ff6b8b"), (0.68, "#4dabf7")):
+                lx0, ly0 = bx - half + (ax - bx + half) * t, by + (ay - by) * t
+                lx1, ly1 = bx + half + (ax - bx - half) * t, by + (ay - by) * t
+                self.line(lx0, ly0, lx1, ly1, fill=col, width=4)
+            self.oval(ax - 6, ay - 6, ax + 6, ay + 6, fill="#ff6b8b", outline=INK, width=1.5)
+        elif kind == "santa":                     # mũ Noel, chóp rủ sang phải
+            self.poly(cx - hw * 0.92, band_y + 4, cx - hw * 0.55, top + 8, cx + hw * 0.1, top,
+                      cx + hw * 0.75, top + 10, cx + hw * 1.02, top + 26, cx + hw * 0.6, band_y + 4,
+                      smooth=True, fill="#e03131", outline=INK, width=2)
+            self.rrect(cx - hw - 3, band_y, cx + hw + 3, band_y + 15, 7, fill="#ffffff", outline=INK, width=2)
+            self.oval(cx + hw * 1.02 - 8, top + 20, cx + hw * 1.02 + 8, top + 36, fill="#ffffff", outline=INK, width=2)
+        elif kind == "pumpkin":                   # bí ngô Halloween đội trên đầu
+            y0, y1 = max(6, top - 2), band_y + 12
+            self.rect(cx - 4, y0 - 10, cx + 4, y0 + 4, fill="#2b8a3e", outline=INK, width=1.5)
+            self.oval(cx - hw * 0.82, y0, cx + hw * 0.82, y1, fill="#f08c00", outline=INK, width=2)
+            for dx in (-0.4, 0.4):
+                self.line(cx + hw * dx * 0.6, y0 + 3, cx + hw * dx, (y0 + y1) / 2, cx + hw * dx * 0.6, y1 - 3,
+                          smooth=True, fill="#c45f00", width=2)
+            my = (y0 + y1) / 2
+            for ex in (cx - hw * 0.28, cx + hw * 0.28):
+                self.poly(ex - 6, my + 2, ex, my - 7, ex + 6, my + 2, fill="#3b2416", outline="")
+            self.line(cx - 12, my + 8, cx - 6, my + 12, cx, my + 8, cx + 6, my + 12, cx + 12, my + 8,
+                      fill="#3b2416", width=2.5)
+
+    def draw_scarf(self, pts):
+        """Khăn đỏ ngày Tết (thay cho vòng cổ), có hai đuôi khăn."""
+        self.line(*pts, smooth=True, width=18, fill=INK, capstyle="round")
+        self.line(*pts, smooth=True, width=14, fill="#e03131", capstyle="round")
+        self.line(*pts, smooth=True, width=2, fill="#ffd43b")
+        tag = self.tag
+        self.tag = None
+        x, y = pts[-2] - 10, pts[-1] + 2
+        self.poly(x, y, x + 14, y + 4, x + 18, y + 34, x + 6, y + 32, fill="#e03131", outline=INK, width=2)
+        self.poly(x - 4, y + 2, x + 6, y + 6, x + 2, y + 30, x - 9, y + 26, fill="#c92a2a", outline=INK, width=2)
+        self.tag = tag
+
+    def draw_desk_prop(self, kind, now):
+        """Đồ vật đặt trên bàn, bên phải bàn phím."""
+        x, base = 318, 239
+        if kind == "coffee":                      # cốc cà phê bốc khói
+            for i, sx in enumerate((x - 5, x + 3)):
+                pts = []
+                for k in range(5):
+                    yy = base - 30 - k * 5
+                    pts += [sx + math.sin(now * 3 + k * 1.3 + i) * 2.5, yy]
+                self.line(*pts, smooth=True, fill="#adb5bd", width=2, capstyle="round")
+            self.oval(x + 6, base - 22, x + 18, base - 8, fill="", outline=INK, width=3)
+            self.rrect(x - 12, base - 28, x + 10, base, 5, fill="#ffffff", outline=INK, width=2)
+            self.oval(x - 10, base - 28, x + 8, base - 23, fill="#7a4b2a", outline=INK, width=1)
+        elif kind == "lunchbox":                  # hộp cơm và đũa
+            self.line(x - 16, base - 34, x + 6, base - 14, fill="#c98a3c", width=3, capstyle="round")
+            self.line(x - 10, base - 36, x + 10, base - 15, fill="#c98a3c", width=3, capstyle="round")
+            self.rrect(x - 18, base - 18, x + 18, base, 5, fill="#ff922b", outline=INK, width=2)
+            self.line(x - 18, base - 11, x + 18, base - 11, fill=INK, width=1.5)
+            self.oval(x - 5, base - 9, x + 5, base - 2, fill="#ffffff", outline="")
+        elif kind == "envelope":                  # bao lì xì
+            self.rrect(x - 14, base - 34, x + 14, base, 3, fill="#e03131", outline=INK, width=2)
+            self.oval(x - 8, base - 24, x + 8, base - 8, fill="#ffd43b", outline="#b08900", width=1)
+            self.text(x, base - 16, "Lộc", 7, fill="#c92a2a")
+        elif kind == "lantern":                   # đèn ông sao
+            glow = 0.5 + 0.5 * math.sin(now * 6)
+            self.oval(x - 20, base - 62, x + 20, base - 22, fill=mix("#fff3bf", "#ffffff", glow * 0.5), outline="")
+            self.line(x, base - 26, x, base, fill="#8b5a2b", width=3)
+            pts = []
+            for i in range(10):
+                r = 17 if i % 2 == 0 else 7
+                th = -math.pi / 2 + i * math.pi / 5
+                pts += [x + r * math.cos(th), base - 42 + r * math.sin(th)]
+            self.poly(*pts, fill="#ff6b6b", outline="#e8590c", width=2)
+            self.line(x, base - 28, x - 3, base - 18, fill="#fcc419", width=2)
+        elif kind == "cake":                      # bánh kem có nến
+            fl = math.sin(now * 12) * 1.5
+            self.oval(x - 3 + fl * 0.3, base - 44, x + 3 + fl * 0.3, base - 34 + fl, fill="#ffa94d", outline="")
+            self.rect(x - 2, base - 35, x + 2, base - 22, fill="#74c0fc", outline=INK, width=1)
+            self.rrect(x - 18, base - 22, x + 18, base, 5, fill="#f783ac", outline=INK, width=2)
+            self.line(x - 18, base - 18, x - 9, base - 13, x, base - 18, x + 9, base - 13, x + 18, base - 18,
+                      smooth=True, fill="#ffffff", width=4)
+
+    def draw_fireworks(self, now):
+        """Pháo hoa năm mới sau lưng linh vật. Mỗi lúc chỉ một chùm (thay phiên trái/phải) để vùng
+        phải vẽ lại nhỏ: Tk gộp mọi chỗ thay đổi thành một hình chữ nhật."""
+        n = int(now / 0.9)
+        t = (now % 0.9) / 0.9
+        if t > 0.9:
+            return
+        cx, cy = ((52, 52), (252, 40))[n % 2]
+        col = ("#ff6b8b", "#ffd43b", "#4dabf7", "#69db7c")[n % 4]
+        if t > 0.65:
+            col = mix(col, "#ffffff", 0.5)          # chỉ đổi màu một lần mỗi chùm
+        r = 8 + 28 * t
+        for k in range(8):                          # 8 tia nét tròn đầu (ít hình = nhẹ CPU)
+            th = k * math.pi / 4 + n * 0.4
+            dx, dy = math.cos(th), math.sin(th)
+            self.line(cx + dx * r * 0.5, cy + dy * r * 0.5, cx + dx * r, cy + dy * r, fill=col, width=3.5,
+                      capstyle="round")
+
+    def draw_confetti(self, now):
+        """Hoa giấy bay lên rồi rơi quanh chiếc bánh (giữ trong một vùng nhỏ bên phải)."""
+        cols = ("#ff6b8b", "#ffd43b", "#4dabf7", "#69db7c", "#b197fc")
+        for i in range(7):
+            ph = (now * 0.45 + i / 7) % 1
+            x = 300 + (i * 13) % 36 + math.sin(now * 2 + i) * 3
+            y = 196 - math.sin(ph * math.pi) * 46
+            self.rect(x - 2, y - 3, x + 2, y + 3, fill=cols[i % 5], outline="")
 
     def draw_popcorn(self, now):
         self.poly(130, 146, 170, 146, 164, 186, 136, 186, fill="#ffffff", outline=INK, width=2)

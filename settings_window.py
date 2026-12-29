@@ -127,6 +127,7 @@ class SettingsWindow:
                     b.config(bg=col, activebackground=col)
             self.build_presets()
             self.win.title(self._title())
+            self.on_birthday()
         finally:
             self._loading = False
 
@@ -328,6 +329,20 @@ class SettingsWindow:
                         variable=self.bind(tk.BooleanVar(), None, "privacy", None, self.runtime)).grid(
             row=4, column=0, columnspan=2, sticky="w", pady=2)
 
+        g = ttk.LabelFrame(f, text="Ngày lễ & giờ trong ngày", padding=8)
+        g.grid(row=2, column=0, sticky="ew", pady=4)
+        ttk.Checkbutton(g, text="Trang phục ngày lễ (Năm mới, Tết, Trung thu, Halloween, Noel, sinh nhật)",
+                        variable=self.bind(tk.BooleanVar(), "fun", "occasions", None, self.refresh_fun)).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=2)
+        ttk.Checkbutton(g, text="Theo giờ trong ngày (cà phê buổi sáng, cơm trưa, nhắc ngủ khi khuya)",
+                        variable=self.bind(tk.BooleanVar(), "fun", "daytime", None, self.refresh_fun)).grid(
+            row=1, column=0, columnspan=3, sticky="w", pady=2)
+        ttk.Label(g, text="Sinh nhật của bạn (ngày/tháng):").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        self.bday_var = self.bind(tk.StringVar(), "fun", "birthday", None, self.on_birthday)
+        ttk.Entry(g, textvariable=self.bday_var, width=8).grid(row=2, column=1, sticky="w", padx=6, pady=(6, 0))
+        self.bday_hint = ttk.Label(g, text="", foreground="#868e96")
+        self.bday_hint.grid(row=2, column=2, sticky="w", pady=(6, 0))
+
     # ---------- Tab 4: Hành vi ----------
     def tab_beh(self, nb):
         f = ttk.Frame(nb, padding=12)
@@ -389,6 +404,16 @@ class SettingsWindow:
         cb = ttk.Combobox(row, textvariable=self.mood_var, values=names, state="readonly", width=22)
         cb.pack(side="left", padx=6)
         cb.bind("<<ComboboxSelected>>", self.on_mood)
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=(6, 0))
+        ttk.Label(row, text="Xem thử dịp:").pack(side="left")
+        occ = self.core.occasions
+        self.occ_names = {"Tự động": None, **{v: k for k, v in occ.NAMES.items()},
+                          **{v: k for k, v in occ.DAYTIME_NAMES.items()}}
+        self.occ_var = tk.StringVar(value="Tự động")
+        cb = ttk.Combobox(row, textvariable=self.occ_var, values=list(self.occ_names), state="readonly", width=19)
+        cb.pack(side="left", padx=6)
+        cb.bind("<<ComboboxSelected>>", self.on_occasion)
         ttk.Label(f, text="(Linh vật trên màn hình cũng đổi theo khi xem thử)", foreground="#868e96").pack(
             anchor="w", pady=(4, 0))
 
@@ -396,6 +421,26 @@ class SettingsWindow:
         label = self.mood_var.get()
         inv = {v: k for k, v in self.core.MOOD_NAMES.items()}
         self.pet.force_mood = inv.get(label)
+
+    def on_occasion(self, _=None):
+        self.pet.force_occasion = self.occ_names.get(self.occ_var.get())
+        self.pet.next_fun = 0
+
+    def refresh_fun(self):
+        self.pet.next_fun = 0                     # tính lại dịp / giờ ngay
+
+    def on_birthday(self):
+        text = self.pet.st["fun"]["birthday"].strip()
+        bd = self.core.occasions.parse_birthday(text) if text else None
+        if text and not bd:
+            self.pet.st["fun"]["birthday"] = ""   # chưa hợp lệ thì chưa dùng
+            self.bday_var_hint("chưa đúng dạng, ví dụ 24/03")
+        else:
+            self.bday_var_hint(f"✔ ngày {bd[0]} tháng {bd[1]}" if bd else "để trống nếu không muốn")
+        self.refresh_fun()
+
+    def bday_var_hint(self, text):
+        self.bday_hint.config(text=text)
 
     def render(self, now):
         try:
@@ -450,6 +495,8 @@ class SettingsWindow:
 
     def close(self):
         self.pet.force_mood = None
+        self.pet.force_occasion = None
+        self.pet.next_fun = 0
         self.pet.settings_win = None
         try:
             self.win.destroy()
