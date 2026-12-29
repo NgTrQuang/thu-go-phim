@@ -24,6 +24,7 @@ import types
 import icon
 import occasions
 import platforms
+import wellbeing
 from keymap import key_name, key_pos
 from pets import SPECIES
 from pets.base import HP_BAND, INK, PINK, mix
@@ -68,6 +69,8 @@ DEFAULTS = {
                 music_apps="", call_apps="", video_apps="", autostart=False, autohide=True),
     # Ngày lễ & giờ trong ngày. birthday: "dd/mm" hoặc trống. greeted: ngày đã chào (để chỉ chào 1 lần/ngày)
     "fun": dict(occasions=True, daytime=True, birthday="", greeted=""),
+    # Nhắc nghỉ ngơi: số phút làm liên tục trước khi nhắc nghỉ, và khoảng cách giữa các lần nhắc uống nước
+    "care": dict(break_on=True, break_min=50, water_on=False, water_min=60),
     "privacy": False,
     "topmost": True,
     "x": None,
@@ -155,7 +158,7 @@ def load_settings():
     s = {"species": key, **_clean_pet(key, data)}
     saved = data.get("saved") if isinstance(data.get("saved"), dict) else {}
     s["saved"] = {k: _clean_pet(k, v) for k, v in saved.items() if k in SPECIES and k != key}
-    for sec in ("acc", "fx", "beh", "fun"):
+    for sec in ("acc", "fx", "beh", "fun", "care"):
         s[sec] = _clean(DEFAULTS[sec], data.get(sec))
     if s["fun"]["birthday"] and not occasions.parse_birthday(s["fun"]["birthday"]):
         s["fun"]["birthday"] = ""
@@ -168,7 +171,17 @@ def load_settings():
     s["fx"]["opacity"] = max(30, min(100, int(s["fx"]["opacity"])))
     if s["beh"]["browser"] not in BROWSER_KINDS:
         s["beh"]["browser"] = "music"
+    for k, (lo, hi) in CARE_RANGE.items():
+        s["care"][k] = max(lo, min(hi, int(s["care"][k])))
     return s
+
+
+CARE_RANGE = {"break_min": (15, 180), "water_min": (15, 240)}
+
+
+def stats_path():
+    """stats.json nằm cạnh settings.json (kiểm thử đổi SETTINGS_PATH là đổi luôn chỗ này)."""
+    return os.path.join(os.path.dirname(SETTINGS_PATH), "stats.json")
 
 
 def save_settings(s):
@@ -221,6 +234,13 @@ class Pet:
 
         self.hook = None
         self.settings_win = None
+        self.stats_win = None
+        self.stats = wellbeing.Stats(stats_path())
+        self.care = wellbeing.BreakTimer(time.monotonic())
+        self.last_care = time.monotonic()
+        self.reminder = None         # "break" / "water" khi bong bóng đang là lời nhắc
+        self.stretch_until = self.water_until = 0.0
+        self.v_snooze = tk.BooleanVar()
         self.force_mood = None
         self.force_occasion = None   # xem thử dịp / giờ trong ngày (từ cửa sổ Tuỳ chỉnh)
         self.occ = self.dayt = None
@@ -357,6 +377,8 @@ class Pet:
             m.add_command(label=platforms.NOTE, state="disabled")
         m.add_separator()
         m.add_command(label="Tuỳ chỉnh…", command=self.open_settings)
+        m.add_command(label="Hôm nay…", command=self.open_stats)
+        m.add_checkbutton(label="Tạm tắt nhắc nghỉ 1 giờ", variable=self.v_snooze, command=self.on_snooze)
         species = tk.Menu(m, tearoff=0)
         for key, mod in SPECIES.items():
             species.add_radiobutton(label=mod.NAME, variable=self.v_species, value=key,
@@ -455,7 +477,7 @@ class Pet:
             if not self.invisible:
                 self.on_pause()
         return {1: self.toggle_hidden, 2: lambda: (self.set_hidden(False), self.open_settings()),
-                3: self.reset_position, 4: pause, 9: self.quit}
+                3: self.reset_position, 4: pause, 5: self.open_stats, 9: self.quit}
 
     def process_tray(self):
         if not self.tray:
@@ -473,6 +495,7 @@ class Pet:
         self.tray.menu = [
             (1, "Hiện linh vật" if self.hidden else "Ẩn linh vật", False, True, True),
             (2, "Tuỳ chỉnh…", False, True, False),
+            (5, "Hôm nay…", False, True, False),
             (3, "Đưa về góc màn hình", False, True, False),
             None,
             (4, "Tạm dừng theo dõi phím", self.paused.get(), bool(platforms.KeyHook), False),
@@ -492,7 +515,24 @@ class Pet:
         if self.audio.kind and self.audio.app and not self.force_mood:
             label += f"  ({os.path.splitext(self.audio.app)[0]})"
         self.menu.entryconfig(0, label=label)
+        self.v_snooze.set(self.care.snoozed(time.monotonic()))
         self.menu.tk_popup(x, y)
+
+    def on_snooze(self):
+        if self.v_snooze.get():
+            self.care.snooze(time.monotonic())
+            self.say("ok, 1 tiếng nữa nhắc nhé", 2)
+        else:
+            self.care.unsnooze()
+
+    def open_stats(self):
+        self.set_hidden(False)
+        if self.stats_win:
+            self.stats_win.win.deiconify()
+            self.stats_win.win.lift()
+            return
+        from stats_window import StatsWindow
+        self.stats_win = StatsWindow(self)
 
     def switch_species(self, key):
         """Đổi linh vật. Mỗi con giữ riêng màu, mẫu, vóc dáng, tên của nó."""
@@ -582,6 +622,10 @@ class Pet:
 
     def drag_start(self, e):
         self._drag = (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
+        if self.reminder and self.bubble:        # bấm vào linh vật khi đang nhắc = "biết rồi"
+            self.care.dismiss(self.reminder)
+            self.reminder = None
+            self.say("👍", 0.8)
 
     def drag_move(self, e):
         x, y = e.x_root - self._drag[0], e.y_root - self._drag[1]
@@ -602,6 +646,7 @@ class Pet:
         if self.settings_win:
             self.settings_win.cancel(close=True)
         save_settings(self.st)
+        self.stats.save()
         self.root.destroy()
 
     def say(self, text, secs=1.6):
@@ -645,6 +690,8 @@ class Pet:
             self.key_times.popleft()
         self.combo = self.combo + 1 if now - self.last_key < 1.2 else 1
         self.last_key = now
+        self.stats.add("keys")
+        self.stats.top("best_combo", self.combo)
         if fx["combo"] and self.combo >= 50 and self.combo % 50 == 0:
             self.say(self.sp.COMBO_TEXT, 1.2)
 
@@ -737,6 +784,8 @@ class Pet:
             wx = (px - self.root.winfo_rootx()) / self.S - OX
             wy = (py - self.root.winfo_rooty()) / self.S
             if self.head_hit(wx, wy):
+                if now >= self.pet_until + 1.5:   # một lần xoa = một lượt vuốt liền nhau
+                    self.stats.add("pets")
                 self.pet_until = now + 0.7
                 if self.mood != "call":
                     if now >= self.next_heart and fx["hearts"]:
@@ -780,6 +829,28 @@ class Pet:
             elif now >= self.next_yawn and not self.bubble:
                 self.next_yawn = now + random.uniform(150, 300)
                 self.say("oáp~", 1.4)
+
+    def update_care(self, now):
+        """Thống kê trong ngày và nhắc nghỉ / uống nước."""
+        dt = min(1.0, max(0.0, now - self.last_care))
+        self.last_care = now
+        if now - self.last_work < 30:           # dừng tay dưới 30 giây vẫn tính là đang làm
+            self.stats.add("work_s", dt)
+        if self.st["beh"]["audio"] and self.audio.kind == "music":
+            self.stats.add("music_s", dt)
+        self.stats.maybe_save(now)
+        quiet = self.mood == "call" or bool(self.force_mood or self.force_occasion)
+        for ev in self.care.update(now, now - self.last_work < 2, quiet, self.st["care"]):
+            if ev == "rested":
+                self.stats.add("breaks")
+            elif ev == "break":
+                self.stretch_until = now + 4
+                self.say("đứng dậy đi lại chút nhé 🙆", 8)
+                self.reminder = "break"
+            elif ev == "water":
+                self.water_until = now + 60
+                self.say("uống nước đi~ 💧", 8)
+                self.reminder = "water"
 
     def update_mood(self, now):
         beh, fx = self.st["beh"], self.st["fx"]
@@ -840,6 +911,7 @@ class Pet:
         self.process_pointer(now)
         self.update_mood(now)
         self.update_fun(now)
+        self.update_care(now)
         self.labels = [l for l in self.labels if now - l[3] < 0.8]
         self.hearts = [h for h in self.hearts if now - h[1] < 1.2]
         self.notes = [n for n in self.notes if now - n[1] < 1.8]
@@ -847,6 +919,7 @@ class Pet:
         self.pressed = {k: v for k, v in self.pressed.items() if v[2] or now < v[3]}
         if self.bubble and now > self.bubble[1]:
             self.bubble = None
+            self.reminder = None
         if now - self.last_key > 1.2:
             self.combo = 0
         if now > self.next_blink + 0.16:
@@ -919,6 +992,9 @@ class Pet:
             return (x, y - 16), False
         # Giơ ngón cái bằng tay trái màn hình, gãi đầu bằng tay phải màn hình
         # (phím S và Backspace nằm ở hai bên khác nhau sau khi xoay bàn phím).
+        if now < self.stretch_until:            # vươn vai: hai tay giơ cao hai bên đầu
+            wob = math.sin(now * 5) * 3
+            return ((64 - wob, 40) if side == "L" else (236 + wob, 40)), False
         if side == "L" and now < self.thumb_until:
             return (62, 78 + math.sin(now * 10) * 2), False
         if side == "R" and now < self.scratch_until:
@@ -1142,8 +1218,11 @@ class Pet:
         self.oval(mx - 16, my - 22, mx + 16, my + 22, fill="#fafafa", outline=INK, width=2)
         self.line(mx, my + 6, mx, my + 22, fill=INK, width=1)
         self.rrect(mx - 2.5, my + 9, mx + 2.5, my + 17, 2, fill="#9aa6b2", outline="")
-        prop = ({"birthday": "cake", "tet": "envelope", "midautumn": "lantern"}.get(ctx.occ)
-                or {"morning": "coffee", "lunch": "lunchbox"}.get(ctx.dayt))
+        if now < self.water_until:
+            prop = "water"
+        else:
+            prop = ({"birthday": "cake", "tet": "envelope", "midautumn": "lantern"}.get(ctx.occ)
+                    or {"morning": "coffee", "lunch": "lunchbox"}.get(ctx.dayt))
         if prop:
             self.draw_desk_prop(prop, now)
         if mood == "video":
@@ -1253,7 +1332,13 @@ class Pet:
     def draw_desk_prop(self, kind, now):
         """Đồ vật đặt trên bàn, bên phải bàn phím."""
         x, base = 318, 239
-        if kind == "coffee":                      # cốc cà phê bốc khói
+        if kind == "water":                       # cốc nước
+            self.poly(x - 12, base - 32, x + 12, base - 32, x + 9, base, x - 9, base,
+                      fill="#e7f5ff", outline=INK, width=2)
+            self.poly(x - 10.5, base - 20, x + 10.5, base - 20, x + 8.5, base - 2, x - 8.5, base - 2,
+                      fill="#74c0fc", outline="")
+            self.line(x - 6, base - 28, x - 4, base - 6, fill="#ffffff", width=2)
+        elif kind == "coffee":                    # cốc cà phê bốc khói
             for i, sx in enumerate((x - 5, x + 3)):
                 pts = []
                 for k in range(5):

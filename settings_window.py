@@ -388,6 +388,25 @@ class SettingsWindow:
         if plat.NOTE:
             ttk.Label(g, text=plat.NOTE + ".", foreground="#868e96").grid(row=2, column=0, sticky="w", pady=(4, 0))
 
+        g = ttk.LabelFrame(f, text="Nhắc nghỉ ngơi", padding=8)
+        g.grid(row=3, column=0, sticky="ew", pady=4)
+        rng = self.core.CARE_RANGE
+        for r, (on, key, text, unit) in enumerate((("break_on", "break_min", "Nhắc nghỉ giải lao sau", "phút làm liên tục"),
+                                                   ("water_on", "water_min", "Nhắc uống nước mỗi", "phút"))):
+            ttk.Checkbutton(g, text=text, variable=self.bind(tk.BooleanVar(), "care", on)).grid(
+                row=r, column=0, sticky="w", pady=2)
+            lo, hi = rng[key]
+            ttk.Spinbox(g, from_=lo, to=hi, increment=5, width=5,
+                        textvariable=self.bind(tk.IntVar(), "care", key, self.clamp(lo, hi))).grid(
+                row=r, column=1, sticky="w", padx=6)
+            ttk.Label(g, text=unit).grid(row=r, column=2, sticky="w")
+        ttk.Label(g, text="Ngừng dùng máy từ 5 phút trở lên thì đếm lại từ đầu. Không nhắc khi đang họp.",
+                  foreground="#868e96").grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
+
+    @staticmethod
+    def clamp(lo, hi):
+        return lambda v: max(lo, min(hi, int(v)))
+
     # ---------- Xem trước ----------
     def build_preview(self, body):
         f = ttk.LabelFrame(body, text="Xem trước", padding=8)

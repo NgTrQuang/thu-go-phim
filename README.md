@@ -49,6 +49,16 @@ Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe
 Âm lịch tính bằng thuật toán thiên văn cho lịch Việt Nam (`occasions.py`), không cần mạng.
 Bật/tắt và xem thử từng dịp: Tuỳ chỉnh → Hiệu ứng, và ô "Xem thử dịp" dưới khung xem trước.
 
+## Nhắc nghỉ ngơi & thống kê "Hôm nay"
+- **Nhắc nghỉ** (mặc định bật, 50 phút): làm liên tục đủ số phút thì linh vật vươn vai, "đứng dậy đi lại chút nhé".
+  Vẫn làm tiếp thì nhắc lại một lần sau 10 phút rồi thôi. Ngừng dùng máy từ 5 phút trở lên thì đếm lại từ đầu.
+- **Nhắc uống nước** (mặc định tắt, 60 phút): cốc nước hiện trên bàn.
+- Không nhắc khi đang họp. Bấm vào linh vật để tắt lời nhắc; menu chuột phải → "Tạm tắt nhắc nghỉ 1 giờ".
+- Chỉnh ở Tuỳ chỉnh → Hành vi → Nhắc nghỉ ngơi.
+- **Hôm nay…** (menu chuột phải hoặc khay): số phím, thời gian làm việc, nghe nhạc, combo cao nhất,
+  số lần nghỉ, số lần được xoa đầu, biểu đồ 7 ngày. Lưu ở `stats.json` cạnh file cài đặt: chỉ các con số
+  theo ngày (30 ngày gần nhất), không lưu phím hay chữ nào. Ghi đĩa mỗi 5 phút và khi thoát.
+
 ## Quyền riêng tư
 - Chỉ đọc **mã phím** để linh vật đập đúng phím, không ghép chữ, không lưu, không gửi đi đâu.
 - Nhận biết nhạc/họp/video bằng danh sách app đang phát tiếng của Windows, không thu âm.
@@ -62,6 +72,8 @@ Bật/tắt và xem thử từng dịp: Tuỳ chỉnh → Hiệu ứng, và ô "
 | `settings_window.py` | Cửa sổ Tuỳ chỉnh |
 | `scene.py` | Vẽ tăng dần: chỉ cập nhật những hình thay đổi giữa hai khung (giảm mạnh CPU) |
 | `icon.py` | Biểu tượng dấu chân vẽ bằng code (dùng cho khay và cửa sổ Tuỳ chỉnh) |
+| `wellbeing.py` | Nhắc nghỉ ngơi, đếm số liệu trong ngày |
+| `stats_window.py` | Cửa sổ "Hôm nay" |
 | `occasions.py` | Lịch âm, chọn dịp lễ và giờ trong ngày |
 | `keymap.py` | Tên phím và vị trí phím trên bàn phím vẽ (không phụ thuộc hệ điều hành) |
 | `platforms/` | **Mọi phần phụ thuộc hệ điều hành**. `windows.py` (đầy đủ: `win_keyhook.py` nghe phím, `win_audio.py` nhận biết app phát tiếng, `win_tray.py` biểu tượng khay, `win_fullscreen.py` nhận biết app toàn màn hình), `basic.py` (chế độ cơ bản cho hệ khác) |
@@ -82,5 +94,5 @@ Chế độ cơ bản **chưa được chạy thử trên máy Mac/Linux thật*
 `set THU_GO_PHIM_PLATFORM=basic` rồi `python cho_go_phim.py`.
 
 ## Kiểm thử
-`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay, `fullscreen_test.py`: tự ẩn — màn hình chớp đen khoảng 4 giây, `package_test.py`: đóng gói, `fun_test.py`: ngày lễ & giờ trong ngày). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
+`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay, `fullscreen_test.py`: tự ẩn — màn hình chớp đen khoảng 4 giây, `package_test.py`: đóng gói, `fun_test.py`: ngày lễ & giờ trong ngày, `care_test.py`: nhắc nghỉ & thống kê). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
 và không ghi đè cài đặt của bạn.

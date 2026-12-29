@@ -91,14 +91,14 @@ menu_seen = {}
 
 
 def drive_menu():
-    """Luồng phụ: chờ menu khay mở, ghi nhận, rồi chọn mục thứ 3 bằng phím (Xuống x3, Enter)."""
+    """Luồng phụ: chờ menu khay mở, ghi nhận, rồi chọn mục thứ 4 "Đưa về góc màn hình" bằng phím (Xuống x4, Enter)."""
     for _ in range(100):
         h = u32.FindWindowW("#32768", None)
         if h and u32.IsWindowVisible(h):
             menu_seen["hwnd"] = h
             menu_seen["fg"] = u32.GetForegroundWindow() == tray._hwnd
             time.sleep(0.2)
-            for vk in (0x28, 0x28, 0x28, 0x0D):
+            for vk in (0x28, 0x28, 0x28, 0x28, 0x0D):
                 u32.PostMessageW(h, 0x0100, vk, 0); time.sleep(0.08)
             return
         time.sleep(0.05)
@@ -111,7 +111,7 @@ def s5():
     check(not u32.IsWindowVisible(menu_seen.get("hwnd", 0)), "  chọn xong thì menu đóng")
     sw, sh = pet.root.winfo_screenwidth(), pet.root.winfo_screenheight()
     check(pet.st["x"] is not None and sw / 2 < pet.st["x"] < sw, "  chọn “Đưa về góc màn hình” từ menu khay: đã chạy")
-    check(len(tray.menu) == 7 and tray.menu[0][1] == "Ẩn linh vật", f"  menu khay: {[m[1] for m in tray.menu if m]}")
+    check(len(tray.menu) == 8 and tray.menu[0][1] == "Ẩn linh vật", f"  menu khay: {[m[1] for m in tray.menu if m]}")
     tray.events.put(("cmd", 9))      # như khi chọn "Thoát"
 
 
