@@ -4,8 +4,15 @@ Linh vật nằm trên desktop (chó, mèo, ngựa, rắn), gõ phím, cầm chu
 Một app nhỏ cho vui: **nhẹ máy** (khoảng 33 MB RAM, CPU dưới 1% cả máy khi làm việc bình thường), **không dùng mạng**, chỉ dùng thư viện có sẵn của Python.
 
 ## Chạy
-- Windows: bấm đúp `chay.bat`, hoặc chạy `pythonw cho_go_phim.py`.
-- Cần Python 3.9+ (có sẵn tkinter).
+- **Không cần cài gì:** bấm đúp `dist\ThuGoPhim.exe` (một file khoảng 9 MB, có thể chép sang máy Windows khác).
+- **Từ mã nguồn:** bấm đúp `chay.bat`, hoặc `pythonw cho_go_phim.py` (cần Python 3.9+ có sẵn tkinter).
+- Chỉ chạy một bản: mở lại khi đang chạy sẽ không tạo linh vật thứ hai, mà làm linh vật đang ẩn hiện lên.
+
+## Đóng gói thành .exe
+Bấm đúp `build.bat` (hoặc `python tools\build.py`). Cần PyInstaller lúc đóng gói: `pip install pyinstaller`.
+Kết quả ở `dist\ThuGoPhim.exe`, kèm kích thước và mã SHA-256 in ra cuối.
+File .exe **chưa có chữ ký số**, nên lần đầu mở Windows SmartScreen có thể cảnh báo "Unknown publisher":
+bấm "More info" → "Run anyway". Đây là điều bình thường với app tự đóng gói.
 
 ## Dùng
 | Thao tác | Tác dụng |
@@ -41,6 +48,7 @@ Tâm trạng tự đổi: thư giãn, làm việc (kính), nghe nhạc (tai nghe
 | `icon.py` | Biểu tượng dấu chân vẽ bằng code (dùng cho khay và cửa sổ Tuỳ chỉnh) |
 | `keymap.py` | Tên phím và vị trí phím trên bàn phím vẽ (không phụ thuộc hệ điều hành) |
 | `platforms/` | **Mọi phần phụ thuộc hệ điều hành**. `windows.py` (đầy đủ: `win_keyhook.py` nghe phím, `win_audio.py` nhận biết app phát tiếng, `win_tray.py` biểu tượng khay, `win_fullscreen.py` nhận biết app toàn màn hình), `basic.py` (chế độ cơ bản cho hệ khác) |
+| `tools/build.py`, `build.bat` | Đóng gói thành `dist\ThuGoPhim.exe` (tạo biểu tượng .ico từ `icon.py`) |
 | `tests/` | Kiểm thử hồi quy: `run_tests.bat` |
 
 ## Hệ điều hành
@@ -57,5 +65,5 @@ Chế độ cơ bản **chưa được chạy thử trên máy Mac/Linux thật*
 `set THU_GO_PHIM_PLATFORM=basic` rồi `python cho_go_phim.py`.
 
 ## Kiểm thử
-`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay, `fullscreen_test.py`: tự ẩn — màn hình chớp đen khoảng 4 giây). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
+`tests\run_tests.bat` chạy toàn bộ (gồm `basic_test.py`: giả lập chế độ cơ bản, `scene_test.py`: vẽ tăng dần phải giống hệt vẽ lại từ đầu, `tray_test.py`: biểu tượng khay, `fullscreen_test.py`: tự ẩn — màn hình chớp đen khoảng 4 giây, `package_test.py`: đóng gói). Các test mở cửa sổ Tk thật trong vài giây, không bấm phím/chuột thật
 và không ghi đè cài đặt của bạn.

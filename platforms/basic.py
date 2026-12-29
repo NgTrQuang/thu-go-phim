@@ -22,6 +22,14 @@ RIGHT_CLICK = ("<Button-2>", "<Control-Button-1>") if sys.platform == "darwin" e
 OPAQUE_BG = "#f1f3f5"     # nền dự phòng khi không làm được trong suốt
 
 
+def notify_running():
+    return False
+
+
+def single_instance():
+    return True              # chưa kiểm tra trên hệ điều hành này
+
+
 def setup_process():
     if sys.platform == "win32":          # chạy thử chế độ cơ bản trên Windows: giữ đúng toạ độ màn hình
         from .windows import setup_process as win_setup

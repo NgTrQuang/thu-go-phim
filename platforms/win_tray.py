@@ -22,6 +22,8 @@ WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 WM_NULL, WM_DESTROY, WM_CLOSE, WM_APP = 0x0000, 0x0002, 0x0010, 0x8000
 WM_LBUTTONUP, WM_RBUTTONUP = 0x0202, 0x0205
 WM_TRAY = WM_APP + 1
+WM_SHOW = WM_APP + 2     # bản thứ hai vừa được mở: nhờ bản đang chạy hiện linh vật lên
+CLASS_NAME = "ThuGoPhimTray"
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
 NIF_MESSAGE, NIF_ICON, NIF_TIP = 1, 2, 4
 MF_STRING, MF_GRAYED, MF_CHECKED, MF_SEPARATOR = 0x0, 0x1, 0x8, 0x800
@@ -83,6 +85,16 @@ shell32.Shell_NotifyIconW.argtypes = [wt.DWORD, ctypes.POINTER(NOTIFYICONDATAW)]
 shell32.Shell_NotifyIconW.restype = wt.BOOL
 kernel32.GetModuleHandleW.argtypes = [wt.LPCWSTR]
 kernel32.GetModuleHandleW.restype = wt.HMODULE
+
+
+def notify_running():
+    """Nhờ bản đang chạy hiện linh vật lên (gọi từ bản thứ hai trước khi thoát)."""
+    user32.FindWindowW.argtypes = [wt.LPCWSTR, wt.LPCWSTR]
+    user32.FindWindowW.restype = wt.HWND
+    hwnd = user32.FindWindowW(CLASS_NAME, None)
+    if hwnd:
+        user32.PostMessageW(hwnd, WM_SHOW, 0, 0)
+    return bool(hwnd)
 
 
 def make_icon(rows):
@@ -151,7 +163,7 @@ class Tray:
 
     def _run(self):
         hinst = kernel32.GetModuleHandleW(None)
-        cls_name = "ThuGoPhimTray"
+        cls_name = CLASS_NAME
         if not Tray._class_registered:
             wc = WNDCLASSW()
             wc.lpfnWndProc, wc.hInstance, wc.lpszClassName = self._proc, hinst, cls_name
@@ -215,6 +227,9 @@ class Tray:
                     cmd = self._popup()
                     if cmd:
                         self.events.put(("cmd", cmd))
+                return 0
+            if msg == WM_SHOW:
+                self.events.put(("show",))
                 return 0
             if msg == self._taskbar_created:          # Explorer khởi động lại: thêm lại biểu tượng
                 self._add()

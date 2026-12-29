@@ -7,6 +7,8 @@
 Mỗi module cung cấp cùng một bộ tên:
     NAME, FULL, NOTE                    tên nền tảng, có đủ tính năng không, ghi chú hiện trong menu
     setup_process()                     gọi một lần trước khi tạo cửa sổ (vd. DPI trên Windows)
+    single_instance() -> bool           False nếu app đã đang chạy (không mở bản thứ hai)
+    notify_running()                    nhờ bản đang chạy hiện linh vật lên
     setup_window(root) -> màu nền       làm cửa sổ trong suốt, trả về màu nền dùng cho canvas
     settings_dir() -> đường dẫn         thư mục lưu settings.json
     KeyHook                             lớp nghe phím (None nếu không có)

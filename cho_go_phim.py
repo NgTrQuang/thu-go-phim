@@ -456,6 +456,9 @@ class Pet:
             ev = q.get_nowait()
             if ev[0] == "left":
                 self.toggle_hidden()
+            elif ev[0] == "show":
+                self.set_hidden(False)
+                self.root.lift()
             elif ev[0] == "cmd" and ev[1] in self.tray_actions:
                 self.tray_actions[ev[1]]()
         self.tray.menu = [
@@ -1151,6 +1154,13 @@ class Pet:
         self.text(x0 + w / 2, y0 + 13, text, 12, fill=INK)
 
 
-if __name__ == "__main__":
+def main():
+    if not platforms.single_instance():
+        platforms.notify_running()  # đã có một bản đang chạy: nhờ nó hiện linh vật lên, không mở thêm
+        return
     pet = Pet()
     pet.root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
