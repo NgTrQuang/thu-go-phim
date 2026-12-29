@@ -1,18 +1,52 @@
 # Thú Gõ Phím
 
-Linh vật nằm trên desktop (chó, mèo, ngựa, rắn), gõ phím, cầm chuột và nghe nhạc cùng bạn.
-Một app nhỏ cho vui: **nhẹ máy** (khoảng 33 MB RAM, CPU dưới 1% cả máy khi làm việc bình thường), **không dùng mạng**, chỉ dùng thư viện có sẵn của Python.
+Linh vật nằm trên desktop Windows (chó, mèo, ngựa, rắn) **gõ phím, cầm chuột, nghe nhạc cùng bạn**:
+đeo kính khi bạn làm việc, đeo tai nghe nhún theo nhạc, cầm mic khi bạn họp, mặc đồ theo ngày lễ,
+nhắc bạn nghỉ giải lao. Một app nhỏ cho vui:
+- **Nhẹ máy:** khoảng 35 MB RAM, CPU dưới 1% cả máy khi làm việc bình thường, gần 0% khi ẩn.
+- **Không dùng mạng**, không quảng cáo, không thu thập gì. Chỉ đọc mã phím để linh vật đập đúng phím, không ghép chữ, không lưu chữ.
+- Mã nguồn chỉ dùng thư viện có sẵn của Python (tkinter, ctypes).
 
-## Chạy
-- **Không cần cài gì:** bấm đúp `dist\ThuGoPhim.exe` (một file khoảng 9 MB, có thể chép sang máy Windows khác).
-- **Từ mã nguồn:** bấm đúp `chay.bat`, hoặc `pythonw cho_go_phim.py` (cần Python 3.9+ có sẵn tkinter).
-- Chỉ chạy một bản: mở lại khi đang chạy sẽ không tạo linh vật thứ hai, mà làm linh vật đang ẩn hiện lên.
+## Tải về và chạy (người dùng)
+1. Vào mục **[Releases](https://github.com/NgTrQuang/thu-go-phim/releases/latest)** của repo
+   (hoặc mục *Tags* → chọn phiên bản mới nhất).
+2. Ở phần **Assets**, tải **`ThuGoPhim.exe`** (một file khoảng 9 MB, Windows 10/11).
+3. Bấm đúp để chạy. **Không cần cài Python** hay thứ gì khác; có thể để file ở đâu cũng được.
+4. Lần đầu mở, Windows SmartScreen có thể báo *"Windows protected your PC"* vì file chưa có chữ ký số:
+   bấm **More info** → **Run anyway**. Mỗi bản phát hành có ghi mã SHA-256 để bạn đối chiếu nếu muốn.
 
-## Đóng gói thành .exe
+Linh vật hiện ở góc dưới bên phải màn hình, kèm biểu tượng dấu chân ở khay (cạnh đồng hồ).
+- **Muốn tự chạy khi bật máy:** bấm đúp linh vật → Tuỳ chỉnh → Hành vi → "Khởi động cùng Windows" → Lưu.
+- **Thoát:** chuột phải vào linh vật (hoặc biểu tượng khay) → Thoát.
+- **Gỡ bỏ:** tắt "Khởi động cùng Windows" (nếu đã bật), thoát app, xoá file `ThuGoPhim.exe`
+  và thư mục `%APPDATA%\ChoGoPhim` (chứa cài đặt và thống kê).
+
+Mở lại app khi đang chạy sẽ không tạo linh vật thứ hai, mà làm linh vật đang ẩn hiện lên.
+
+## Dành cho dev (chạy từ mã nguồn, tự chỉnh theo ý)
+Cần **Python 3.9 trở lên có tkinter** (bản cài từ python.org đã có sẵn). Không cần cài thêm gói nào để chạy.
+
+```bat
+git clone https://github.com/NgTrQuang/thu-go-phim.git
+cd thu-go-phim
+python cho_go_phim.py
+```
+- Hoặc bấm đúp `chay.bat` (chạy bằng `pythonw`, không hiện cửa sổ console).
+- Sửa code rồi chạy lại là thấy ngay. Nếu đang mở bản `.exe`, thoát nó trước (app chỉ cho chạy một bản).
+- Muốn thêm linh vật: thêm một file trong `pets/` (xem `pets/dog.py`) và khai báo trong `pets/__init__.py`.
+- Kiểm thử: `tests\run_tests.bat` (xem mục Kiểm thử bên dưới).
+
+### Tự đóng gói thành .exe
 Bấm đúp `build.bat` (hoặc `python tools\build.py`). Cần PyInstaller lúc đóng gói: `pip install pyinstaller`.
 Kết quả ở `dist\ThuGoPhim.exe`, kèm kích thước và mã SHA-256 in ra cuối.
-File .exe **chưa có chữ ký số**, nên lần đầu mở Windows SmartScreen có thể cảnh báo "Unknown publisher":
-bấm "More info" → "Run anyway". Đây là điều bình thường với app tự đóng gói.
+
+### Phát hành phiên bản mới
+Đẩy một tag dạng `vX.Y.Z` lên GitHub, workflow `.github/workflows/release.yml` sẽ tự đóng gói
+`ThuGoPhim.exe` trên máy Windows của GitHub và đính vào mục Releases:
+```bat
+git tag -a v1.0.1 -m "Thú Gõ Phím 1.0.1"
+git push origin v1.0.1
+```
 
 ## Dùng
 | Thao tác | Tác dụng |
@@ -62,7 +96,7 @@ Bật/tắt và xem thử từng dịp: Tuỳ chỉnh → Hiệu ứng, và ô "
 ## Quyền riêng tư
 - Chỉ đọc **mã phím** để linh vật đập đúng phím, không ghép chữ, không lưu, không gửi đi đâu.
 - Nhận biết nhạc/họp/video bằng danh sách app đang phát tiếng của Windows, không thu âm.
-- Ghi xuống đĩa: `%APPDATA%\ChoGoPhim\settings.json`, và dòng registry `HKCU\...\Run` chỉ khi bật "Khởi động cùng Windows".
+- Ghi xuống đĩa: `%APPDATA%\ChoGoPhim\settings.json` (cài đặt), `stats.json` (các con số thống kê theo ngày), và dòng registry `HKCU\...\Run` chỉ khi bật "Khởi động cùng Windows".
 
 ## Cấu trúc
 | File | Nội dung |

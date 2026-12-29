@@ -1,0 +1,62 @@
+# Đẩy một tag dạng v1.2.3 lên GitHub thì workflow này tự đóng gói ThuGoPhim.exe
+# trên máy Windows của GitHub và đính vào mục Releases của tag đó.
+#   git tag -a v1.0.1 -m "Thú Gõ Phím 1.0.1"
+#   git push origin v1.0.1
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Cài PyInstaller
+        run: python -m pip install pyinstaller==6.19.0
+
+      - name: Kiểm tra mã nguồn nạp được
+        run: python -c "import ast, pathlib; [ast.parse(p.read_text(encoding='utf-8')) for p in pathlib.Path('.').rglob('*.py')]; print('ok')"
+
+      - name: Đóng gói ThuGoPhim.exe
+        run: python tools/build.py
+
+      - name: Tạo Release và đính file .exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          SHA=$(sha256sum dist/ThuGoPhim.exe | cut -d' ' -f1)
+          SIZE=$(du -m dist/ThuGoPhim.exe | cut -f1)
+          cat > notes.md <<NOTES
+          ## Tải về và chạy
+          1. Tải **ThuGoPhim.exe** ở mục *Assets* bên dưới (khoảng ${SIZE} MB, chỉ cho Windows 10/11).
+          2. Bấm đúp để chạy. Không cần cài Python hay thứ gì khác.
+          3. Lần đầu mở, Windows SmartScreen có thể báo "Windows protected your PC" vì file chưa có chữ ký số:
+             bấm **More info** → **Run anyway**.
+
+          Linh vật hiện ở góc dưới bên phải màn hình, có biểu tượng dấu chân ở khay (cạnh đồng hồ).
+          Bấm đúp vào linh vật để mở Tuỳ chỉnh; chuột phải để mở menu (Thoát nằm cuối menu).
+
+          SHA-256 của ThuGoPhim.exe: \`${SHA}\`
+
+          Đóng gói tự động bởi GitHub Actions từ mã nguồn của tag ${TAG}.
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/ThuGoPhim.exe --clobber
+          else
+            gh release create "$TAG" dist/ThuGoPhim.exe --title "Thú Gõ Phím ${TAG#v}" --notes-file notes.md
+          fi
