@@ -2,6 +2,7 @@
 # trên máy Windows của GitHub và đính vào mục Releases của tag đó.
 #   git tag -a v1.0.1 -m "Thú Gõ Phím 1.0.1"
 #   git push origin v1.0.1
+# Đẩy lại một tag đã phát hành thì chỉ cập nhật ghi chú, không thay file .exe đã đăng.
 name: Release
 
 on:
@@ -33,14 +34,23 @@ jobs:
       - name: Đóng gói ThuGoPhim.exe
         run: python tools/build.py
 
-      - name: Tạo Release và đính file .exe
+      - name: Tạo Release (hoặc cập nhật ghi chú nếu đã có)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          SHA=$(sha256sum dist/ThuGoPhim.exe | cut -d' ' -f1)
-          SIZE=$(du -m dist/ThuGoPhim.exe | cut -f1)
+          EXE=dist/ThuGoPhim.exe
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Release đã có (đẩy lại tag để cập nhật ghi chú): giữ nguyên file .exe đã phát hành,
+            # chỉ viết lại ghi chú với mã SHA-256 của chính file đó.
+            EXISTS=1
+            mkdir -p released
+            gh release download "$TAG" -p ThuGoPhim.exe -D released --clobber
+            EXE=released/ThuGoPhim.exe
+          fi
+          SHA=$(sha256sum "$EXE" | cut -d' ' -f1)
+          SIZE=$(du -m "$EXE" | cut -f1)
           cat > notes.md <<NOTES
           ## Tải về và chạy
           1. Tải **ThuGoPhim.exe** ở mục *Assets* bên dưới (khoảng ${SIZE} MB, chỉ cho Windows 10/11).
@@ -59,8 +69,8 @@ jobs:
 
           Đóng gói tự động bởi GitHub Actions từ mã nguồn của tag ${TAG}.
           NOTES
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/ThuGoPhim.exe --clobber
+          if [ -n "$EXISTS" ]; then
+            gh release edit "$TAG" --notes-file notes.md
           else
             gh release create "$TAG" dist/ThuGoPhim.exe --title "Thú Gõ Phím ${TAG#v}" --notes-file notes.md
           fi
